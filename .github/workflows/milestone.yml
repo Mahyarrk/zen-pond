@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MIT
+# ADR-001 C-111: the full matrix (ubuntu, windows, macos) plus bundle-size and
+# precache-integrity checks runs only on milestone tags, never per PR.
+# C-112: no workflow publishes, merges, tags or deploys.
+name: milestone
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: install
+        run: npm ci
+      - name: lint
+        run: npm run lint
+      - name: typecheck
+        run: npm run typecheck
+      - name: build
+        run: npm run build
+
+  integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: install
+        run: npm ci
+      - name: build
+        run: npm run build
+      - name: precache integrity (C-091)
+        run: npm run check:precache
+      - name: bundle size (C-105)
+        run: npm run check:bundle-size
+      - name: LICENSES.md drift check
+        run: npm run licenses:check
