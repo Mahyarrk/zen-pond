@@ -2,6 +2,8 @@
 // ADR-001 C-080..C-081 — settings. Persistence is injected by the platform
 // layer (C-020/C-022); everything persists (C-081) except the session-only
 // time-of-day override (C-051).
+import { DEFAULT_KOI_COUNT, KOI_COUNT_MAX, KOI_COUNT_MIN } from '../koi/behavior';
+
 export type QualityTier = 'high' | 'medium' | 'low';
 
 export interface Settings {
@@ -9,12 +11,19 @@ export interface Settings {
   qualityTier: QualityTier;
 }
 
-export function clampKoiCount(_raw: number): number {
-  throw new Error('scaffold stub: settings ticket implements this (C-041, C-080)');
+/**
+ * C-041: any requested koi count maps to an integer in 1..16 — the persisted
+ * value and the spawned koi count must agree (INV-004). Same rounding rule the
+ * pod clamp uses, so `clampKoiCount(n) === createPod(n).koi.length`.
+ */
+export function clampKoiCount(raw: number): number {
+  if (!Number.isFinite(raw)) return raw > 0 ? KOI_COUNT_MAX : KOI_COUNT_MIN; // NaN counts as "not more"
+  return Math.min(KOI_COUNT_MAX, Math.max(KOI_COUNT_MIN, Math.round(raw)));
 }
 
+/** C-041 default 8 koi; C-100/C-102 start at the high tier (60 fps target tier). */
 export function defaultSettings(): Settings {
-  throw new Error('scaffold stub: settings ticket implements this (C-080..C-081)');
+  return { koiCount: DEFAULT_KOI_COUNT, qualityTier: 'high' };
 }
 
 export const TIME_OF_DAY_OVERRIDE_KEY = 'timeOfDayOverride';
