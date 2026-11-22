@@ -61,6 +61,18 @@ steps respectively. Every other assertion in the suite passes: 66/68 tests,
    energy. Verified independently at the certified scale from the previous
    implementation (amp 1, 128 grid, 2000 frames): 0 energy-growth steps.
 
+6. **The suite is satisfiable — but only by a non-wave.** This is the sharpest form
+   of the defect. Sweeping update schemes (probe 5), plain damped **diffusion**
+   `h' = (h + K*lap) * D` passes all five assertions (`growths = 0`, `far > 0`,
+   `distinct = 200`), while every genuine inertial wave scheme fails R1. So the
+   suite does not separate correct from incorrect implementations: it rejects the
+   wave and accepts the heat equation. An implementer chasing green here would
+   have to delete the inertia — exactly what C-030 prohibits ("precomputed, baked,
+   or faked ripple animations are prohibited"; a diffusing field is a decaying
+   blur, not a propagating ripple). `step.spec.ts` names C-030 in its own title
+   while its assertion forbids the property that makes C-030 true.
+
+
 ## What is already green (this session, on base bad7f14)
 
 | gate | command | exit |
@@ -94,6 +106,7 @@ g-architect / Mahyar can choose:
   pins.
 
 My reading: (a) is the defect. The peak rule tests the wrong norm for a 2nd-order
-inertial scheme — it forbids the inertia that makes the surface a wave. But the
-call is not mine: I will not edit tests/blind/, and I will not silently pick a
-non-certified damping value to turn the suite green.
+inertial scheme — it forbids the inertia that makes the surface a wave, and it
+passes a scheme that is not a wave at all (finding 6). But the call is not mine:
+I will not edit tests/blind/, and I will not silently pick a non-certified damping
+value, nor delete the inertia, to turn the suite green.
