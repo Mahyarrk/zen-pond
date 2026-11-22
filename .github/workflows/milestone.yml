@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: MIT
 # ADR-001 C-111: the full matrix (ubuntu, windows, macos) plus bundle-size and
 # precache-integrity checks runs only on milestone tags, never per PR.
+# workflow_dispatch exists solely so an exact-head milestone run can be
+# dispatched by hand (gate-fix evidence, t_b9d5363c) — never per PR.
 # C-112: no workflow publishes, merges, tags or deploys.
 name: milestone
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
