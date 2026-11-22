@@ -1,16 +1,289 @@
 // SPDX-License-Identifier: MIT
-// ADR-001 C-042..C-045 — koi behavior: wander, flocking, obstacle avoidance,
-// feeding, idle. Pure core: analytic colliders only, positions clamped here.
-// Scaffold stub: signatures and types only (INV-002/INV-004 gate it).
-export type BehaviorKind = 'wander' | 'flocking' | 'avoidance' | 'feeding' | 'idle';
+// ADR-001 C-041..C-045 — koi pod behavior: wander, flocking, obstacle
+// avoidance, feeding, idle. Pure core: analytic colliders only, no DOM,
+// WebGL, Three.js or WebAudio imports (C-020, INV-009); avoidance is
+// closed-form distance math, never mesh queries (C-044).
+// Public interface pinned by tests/blind/core-koi/README.md.
+
+export type Vec3 = { x: number; y: number; z: number };
+export type KoiBehavior = 'wander' | 'flocking' | 'obstacle-avoidance' | 'feeding' | 'idle';
+
+/** Exactly the five behaviors of C-042. */
+export const KOI_BEHAVIORS: readonly KoiBehavior[] = [
+  'wander',
+  'flocking',
+  'obstacle-avoidance',
+  'feeding',
+  'idle',
+];
+
+export const DEFAULT_KOI_COUNT = 8; // C-041
+export const KOI_COUNT_MIN = 1; // C-041
+export const KOI_COUNT_MAX = 16; // C-041
+
+/** Pond boundary volume; positions are clamped to this after every update (C-045). */
+export const POND_BOUNDS: { min: Vec3; max: Vec3 } = {
+  min: { x: -10, y: -1.2, z: -10 },
+  max: { x: 10, y: 0.6, z: 10 },
+};
+
+export interface Obstacle {
+  kind: 'circle';
+  center: { x: number; z: number };
+  radius: number;
+}
+
+/** Analytic colliders for the stones and the lantern base (C-044). */
+export const POND_OBSTACLES: readonly Obstacle[] = [
+  { kind: 'circle', center: { x: -7.5, z: -7.5 }, radius: 0.9 }, // stone
+  { kind: 'circle', center: { x: 7.5, z: -7.5 }, radius: 0.7 }, // stone
+  { kind: 'circle', center: { x: 6.5, z: 7.5 }, radius: 1.0 }, // stone
+  { kind: 'circle', center: { x: -8.0, z: 6.5 }, radius: 0.8 }, // lantern base
+];
+
+export interface Koi {
+  id: number;
+  position: Vec3;
+  velocity: Vec3;
+  behavior: KoiBehavior;
+}
+
+export interface Pod {
+  koi: Koi[];
+}
+
+/** Read-only pellet view for feeding; pellet ownership stays in pellets.ts (C-062/C-063). */
+export interface PelletRef {
+  position: Vec3;
+}
+
+// --- tuning (the ADR mandates no weights; these are implementation constants) ---
+const AVOID_INFLUENCE = 2; // avoidance acts within radius * AVOID_INFLUENCE of a collider
+const FLOCK_RADIUS = 2.0; // bounded neighbor radius for flocking (C-043)
+const FEED_RADIUS = 2.0; // a pellet within this radius triggers feeding (C-042)
+const SEP_WEIGHT = 1.5;
+const ALIGN_WEIGHT = 0.6;
+const COH_WEIGHT = 0.5;
+const MAX_SPEED = 1.5; // cruise speed cap; external impulses may exceed it for one step
+const WANDER_CYCLE = 5; // seconds per wander/idle phase cycle
+
+const vec = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
+const dist = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const len = (v: Vec3): number => Math.hypot(v.x, v.y, v.z);
+
+/** Clamps any point into the pond volume; NaN on an axis falls back to that axis's centre (C-045). */
+export function clampToPond(p: Vec3): Vec3 {
+  const axis = (v: number, lo: number, hi: number): number =>
+    Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : (lo + hi) / 2;
+  return {
+    x: axis(p.x, POND_BOUNDS.min.x, POND_BOUNDS.max.x),
+    y: axis(p.y, POND_BOUNDS.min.y, POND_BOUNDS.max.y),
+    z: axis(p.z, POND_BOUNDS.min.z, POND_BOUNDS.max.z),
+  };
+}
+
+const clampCount = (raw: number): number => {
+  if (!Number.isFinite(raw)) return raw > 0 ? KOI_COUNT_MAX : KOI_COUNT_MIN; // NaN counts as "not more"
+  return Math.min(KOI_COUNT_MAX, Math.max(KOI_COUNT_MIN, Math.round(raw)));
+};
+
+let nextKoiId = 1;
+
+/** Spawns one koi in the pond centre region, clear of every collider's influence. */
+const spawnKoi = (): Koi => {
+  const n = nextKoiId++;
+  const angle = n * 2.399963; // golden-angle spread
+  const radius = 1.5 + ((n * 7) % 5) * 0.25;
+  return {
+    id: n,
+    position: vec(Math.cos(angle) * radius, -0.3, Math.sin(angle) * radius),
+    velocity: vec(),
+    behavior: 'idle',
+  };
+};
+
+export function createPod(count: number = DEFAULT_KOI_COUNT): Pod {
+  return { koi: Array.from({ length: clampCount(count) }, spawnKoi) };
+}
+
+/** Replaces the pod's koi with exactly the clamped count (C-041). */
+export function setKoiCount(pod: Pod, count: number): void {
+  pod.koi = Array.from({ length: clampCount(count) }, spawnKoi);
+}
+
+/**
+ * C-043 flocking: separation, alignment and cohesion over the bounded neighbor
+ * radius. Separation is inverse-square weighted so close neighbors dominate
+ * (bounded influence); alignment is the mean neighbor heading; cohesion points
+ * at the neighbor centroid. All zero when there are no neighbors in radius.
+ */
+export function flockingForces(
+  self: Koi,
+  neighbors: readonly Koi[],
+  radius: number,
+): { separation: Vec3; alignment: Vec3; cohesion: Vec3 } {
+  const separation = vec();
+  const alignment = vec();
+  const cohesion = vec();
+  let n = 0;
+  for (const other of neighbors) {
+    if (other === self) continue;
+    const d = dist(self.position, other.position);
+    if (d > radius || d < 1e-9) continue;
+    n++;
+    const inv = 1 / d;
+    separation.x += (self.position.x - other.position.x) * inv * inv;
+    separation.y += (self.position.y - other.position.y) * inv * inv;
+    separation.z += (self.position.z - other.position.z) * inv * inv;
+    alignment.x += other.velocity.x;
+    alignment.y += other.velocity.y;
+    alignment.z += other.velocity.z;
+    cohesion.x += other.position.x;
+    cohesion.y += other.position.y;
+    cohesion.z += other.position.z;
+  }
+  if (n === 0) return { separation, alignment, cohesion };
+  return {
+    separation,
+    alignment: vec(alignment.x / n, alignment.y / n, alignment.z / n),
+    cohesion: vec(
+      cohesion.x / n - self.position.x,
+      cohesion.y / n - self.position.y,
+      cohesion.z / n - self.position.z,
+    ),
+  };
+}
+
+/**
+ * C-044 avoidance against analytic circle colliders: pushes away from each
+ * collider centre with strength that weakens linearly to zero at the influence
+ * edge. Defaults to the pond colliders.
+ */
+export function avoidanceForce(position: Vec3, obstacles: readonly Obstacle[] = POND_OBSTACLES): Vec3 {
+  const out = vec();
+  for (const o of obstacles) {
+    const dx = position.x - o.center.x;
+    const dz = position.z - o.center.z;
+    const d = Math.hypot(dx, dz);
+    const influence = o.radius * AVOID_INFLUENCE;
+    if (d >= influence) continue;
+    const s = (influence - d) / influence;
+    if (d < 1e-9) {
+      out.x += s; // dead centre: push along +x
+      continue;
+    }
+    out.x += (dx / d) * s;
+    out.z += (dz / d) * s;
+  }
+  return out;
+}
+
+// Per-koi wander phase, invisible to the pinned Koi interface.
+const wanderPhase = new WeakMap<Koi, number>();
+
+const nearestPellet = (koi: Koi, pellets: readonly PelletRef[]): PelletRef | null => {
+  let best: PelletRef | null = null;
+  let bestD = FEED_RADIUS;
+  for (const p of pellets) {
+    const d = dist(koi.position, p.position);
+    if (d < bestD) {
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+};
+
+/**
+ * C-042..C-045 per-frame pod update: selects a behavior per koi (obstacle
+ * avoidance > feeding > flocking > wander/idle), steers, integrates, and
+ * clamps the position into the pond volume after every update (C-045).
+ */
+export function updatePod(pod: Pod, dt: number, pellets: readonly PelletRef[] = []): void {
+  for (const koi of pod.koi) {
+    const avoid = avoidanceForce(koi.position);
+    const steer = vec();
+    let behavior: KoiBehavior;
+
+    if (len(avoid) > 0) {
+      behavior = 'obstacle-avoidance';
+      steer.x = avoid.x;
+      steer.z = avoid.z;
+    } else {
+      const pellet = nearestPellet(koi, pellets);
+      const neighbors = pod.koi.filter((o) => o !== koi && dist(o.position, koi.position) <= FLOCK_RADIUS);
+      if (pellet) {
+        behavior = 'feeding';
+        const d = dist(koi.position, pellet.position);
+        if (d > 1e-9) {
+          steer.x += ((pellet.position.x - koi.position.x) / d) * MAX_SPEED;
+          steer.z += ((pellet.position.z - koi.position.z) / d) * MAX_SPEED;
+        }
+      } else if (neighbors.length > 0) {
+        behavior = 'flocking';
+        const f = flockingForces(koi, neighbors, FLOCK_RADIUS);
+        steer.x += f.separation.x * SEP_WEIGHT + f.alignment.x * ALIGN_WEIGHT + f.cohesion.x * COH_WEIGHT;
+        steer.y += f.separation.y * SEP_WEIGHT + f.alignment.y * ALIGN_WEIGHT + f.cohesion.y * COH_WEIGHT;
+        steer.z += f.separation.z * SEP_WEIGHT + f.alignment.z * ALIGN_WEIGHT + f.cohesion.z * COH_WEIGHT;
+      } else {
+        const phase = (wanderPhase.get(koi) ?? koi.id * 1.7) % WANDER_CYCLE + dt;
+        wanderPhase.set(koi, phase);
+        if (phase < WANDER_CYCLE * 0.6) {
+          behavior = 'wander';
+          const angle = koi.id * 2.399963 + phase * 0.3;
+          steer.x += Math.cos(angle) * MAX_SPEED * 0.5;
+          steer.z += Math.sin(angle) * MAX_SPEED * 0.5;
+        } else {
+          behavior = 'idle';
+        }
+      }
+    }
+
+    // integrate: steer, cap cruise speed, advance, clamp into the pond (C-045)
+    koi.velocity = {
+      x: koi.velocity.x + steer.x * dt,
+      y: koi.velocity.y + steer.y * dt,
+      z: koi.velocity.z + steer.z * dt,
+    };
+    const speed = len(koi.velocity);
+    if (speed > MAX_SPEED) {
+      const s = MAX_SPEED / speed;
+      koi.velocity = { x: koi.velocity.x * s, y: koi.velocity.y * s, z: koi.velocity.z * s };
+    }
+    koi.position = clampToPond({
+      x: koi.position.x + koi.velocity.x * dt,
+      y: koi.position.y + koi.velocity.y * dt,
+      z: koi.position.z + koi.velocity.z * dt,
+    });
+    koi.behavior = behavior;
+  }
+}
+
+// --- legacy scaffold shape, kept for tests/unit/stubs.test.ts ---
+// Superseded by updatePod for pod-level simulation; retained so the scaffold
+// module shape stays valid. Behaves on the old heading-based KoiState.
+
+export type BehaviorKind = KoiBehavior;
 
 export interface KoiState {
   id: number;
-  position: { x: number; y: number; z: number };
+  position: Vec3;
   heading: number;
-  behavior: BehaviorKind;
+  behavior: KoiBehavior;
 }
 
-export function updateKoi(_state: KoiState, _neighbors: readonly KoiState[]): void {
-  throw new Error('scaffold stub: core koi behavior ticket implements this (C-042..C-045)');
+/** Single-koi step on the legacy scaffold shape: turn away from colliders, advance, clamp. */
+export function updateKoi(state: KoiState, _neighbors: readonly KoiState[]): void {
+  const avoid = avoidanceForce(state.position);
+  if (len(avoid) > 0) {
+    state.heading = Math.atan2(avoid.z, avoid.x);
+    state.behavior = 'obstacle-avoidance';
+  } else {
+    state.behavior = 'wander';
+  }
+  state.position = clampToPond({
+    x: state.position.x + Math.cos(state.heading),
+    y: state.position.y,
+    z: state.position.z + Math.sin(state.heading),
+  });
 }
