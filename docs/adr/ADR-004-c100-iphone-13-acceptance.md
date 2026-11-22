@@ -1,6 +1,6 @@
 # ADR-004: C-100 iPhone 13 performance acceptance
 
-Status: PENDING HUMAN APPROVAL
+Status: APPROVED (2026-11-23; human maintainer's exact approval: “Approved”)
 Date: 2026-11-23
 Scope: v1 acceptance of C-100; no clause text is deleted or weakened.
 
