@@ -4,6 +4,8 @@
 // lighting seam (core state -> rig + fog), the screen->pond mapping, and the
 // C-094 no-WebGL boot path headless.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { applyLighting, boot, createPondMapper, wireInteraction } from '../../src/main';
 import type { LightingRig } from '../../src/render/lighting';
 import { createPod, POND_BOUNDS } from '../../src/core/koi/behavior';
@@ -196,5 +198,24 @@ describe('boot: C-094 no-WebGL path executes headless', () => {
     expect(texts).toContain('WebGL');
     expect(created.some((e) => e.tag === 'button' && e.textContent === 'Retry')).toBe(true);
     expect(body.children.some((e) => e.tag === 'canvas')).toBe(false); // no partial scene
+  });
+});
+
+describe('composition direction: main.ts wires platform -> render -> core (C-021, C-023)', () => {
+  const mainSrc = readFileSync(
+    fileURLToPath(new URL('../../src/main.ts', import.meta.url)),
+    'utf8',
+  );
+  const specifiers = [...mainSrc.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]!);
+
+  it('imports each wiring layer exactly from src/ and never three directly', () => {
+    expect(specifiers.length).toBeGreaterThan(0);
+    for (const s of specifiers) {
+      expect(s.startsWith('../src/') || s.startsWith('./'), `import '${s}'`).toBe(true);
+    }
+    expect(specifiers.some((s) => s.includes('platform/'))).toBe(true);
+    expect(specifiers.some((s) => s.includes('render/'))).toBe(true);
+    expect(specifiers.some((s) => s.includes('core/'))).toBe(true);
+    expect(specifiers.some((s) => s.includes('three')), 'C-021: three stays in render/').toBe(false);
   });
 });
