@@ -14,7 +14,8 @@
     "licenses": "node scripts/gen-licenses.mjs",
     "licenses:check": "node scripts/gen-licenses.mjs --check",
     "check:precache": "node scripts/check-precache.mjs",
-    "check:bundle-size": "node scripts/check-bundle-size.mjs"
+    "check:bundle-size": "node scripts/check-bundle-size.mjs",
+    "smoke:webkit": "node scripts/smoke-webkit.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"
