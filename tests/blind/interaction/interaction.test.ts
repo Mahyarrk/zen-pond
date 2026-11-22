@@ -158,7 +158,7 @@ describe('C-060: swipe near a koi -> one burst away + ripple at contact point', 
   });
 
   it('a swipe far from any koi triggers no nudge and no ripple', () => {
-    const { surface, core, ctl } = setup();
+    const { surface, core } = setup();
     surface.dispatchEvent(pe('pointerdown', 100, 100));
     surface.dispatchEvent(pe('pointermove', 200, 200));
     surface.dispatchEvent(pe('pointerup', 200, 200));
