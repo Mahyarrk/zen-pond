@@ -154,10 +154,10 @@ float currentAt(vec2 uv) {
   vec2 cc = cellCenter(uv);
   float dep = 0.0;
   for (int i = 0; i < ${IMPULSE_SLOTS}; i++) {
-    float active = step(float(i) + 0.5, uImpulseCount);
+    float isActive = step(float(i) + 0.5, uImpulseCount);
     vec3 im = uImpulses[i];
     vec2 d = abs(floor(cc * uSize) + 0.5 - im.xy);
-    dep += im.z * active * step(max(d.x, d.y), 0.25);
+    dep += im.z * isActive * step(max(d.x, d.y), 0.25);
   }
   return quantiseH(base + dep);
 }
