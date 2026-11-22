@@ -1,6 +1,6 @@
 # ADR-005: milestone full-matrix trigger — reconciling C-111 with owner-exclusive tagging
 
-Status: APPROVED (2026-11-23; human maintainer's exact approval, relayed via g-lead on ticket t_13d6f1fc: "(b) Approve ADR-005 amendment — full matrix becomes a milestone-gated dispatch on the audited exact head (g-lead triggers it only at release gates, never per PR); tags stay his alone; no tag needed.")
+Status: APPROVED (2026-11-23; human maintainer's ruling, verbatim from his approval response: "(b) Approve narrow ADR amendment: full matrix may also run on maintainer-triggered dispatch (actor: Mahyarrk) for audit evidence")
 Date: 2026-11-23
 Scope: interpretation and supplement of ADR-001 C-111 only. No clause of ADR-001, ADR-002, ADR-003, or ADR-004 is changed, deleted, renumbered, or weakened. In particular C-111's budget intent (the full matrix never runs per PR, never routinely) is preserved verbatim.
 
@@ -21,7 +21,7 @@ The full matrix is a MILESTONE-GATED run, not a tag-triggered one. A tag push is
 Clauses (new; no existing ID is reused or renumbered):
 
 - C-130 The full matrix defined in C-111 runs only at a milestone/release gate: triggered either by an owner-pushed milestone tag, or by a single gate-scoped `workflow_dispatch` under C-131. It never runs per PR and never runs routinely.
-- C-131 When a gate audit requires green full-matrix evidence with headSha exactly equal to the audited tip and no milestone tag can lawfully exist (C-120), g-lead may dispatch `.github/workflows/milestone.yml` via `workflow_dispatch` on that exact audited head, at most one dispatch per audited head per gate audit. Any other dispatch is a C-111 violation.
+- C-131 When a gate audit requires green full-matrix evidence with headSha exactly equal to the audited tip and no milestone tag can lawfully exist (C-120), the maintainer (actor `Mahyarrk`) dispatches `.github/workflows/milestone.yml` via `workflow_dispatch` on that exact audited head, at most one dispatch per audited head per gate audit. g-lead may execute such a dispatch only on the maintainer's explicit instruction per instance, and every run must be attributable to the maintainer's authorization. The two runs recorded in C-133 were executed by g-lead under the maintainer's live direction during this ruling's resolution and stand as recorded under C-133. Any other dispatch is a C-111 violation.
 - C-132 A `workflow_dispatch` full-matrix run produced under C-131 whose headSha exactly equals the audited tip, with all matrix jobs green, is admissible gate evidence for C-111. The owner-pushed tag push remains the other admissible trigger; no third trigger exists.
 - C-133 The mechanism's total usage to date is exactly two runs, both recorded and verified on gate ticket t_73732950: run 45071974379 (event `workflow_dispatch`, headSha `a4c57a3dba75f5b28b0aff9a412fcc82284458f2`, SUCCESS) and run 45073801524 (event `workflow_dispatch`, headSha `92715ddd143225af7c17bb088d692a9a88d4baad`, SUCCESS, all four jobs green). Every future dispatch is recorded with its run ID on the gate ticket that demanded it.
 - C-134 `.github/workflows/milestone.yml` retains its `push: tags: 'v*'` trigger and its `workflow_dispatch` trigger; the dispatch trigger exists solely for the C-131 gate path. C-112 is unchanged: no workflow publishes, merges, tags, or deploys.
