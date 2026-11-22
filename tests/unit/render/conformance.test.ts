@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
-// ADR-002 C-037 — GPU-pass vs CPU-reference conformance: identical seeded
-// impulse sequences on a 64x64 grid, >=100 steps, per-cell max abs error
-// <= 1e-3 in float32 mode. Runs the render pass arithmetic (stepHeights, the
+// ADR-002 C-037 — TS-mirror conformance: stepHeights (the headless TS
+// execution of STEP_FRAG's arithmetic) vs the CPU reference through core's
+// public interface only. This is a fast regression net that keeps the TS
+// mirror in sync with core; the ACTUAL C-037 evidence — the real GPU pass
+// executed under headless Chromium WebGL — lives in gpu-conformance.test.ts.
+// Runs the render pass arithmetic (stepHeights, the
 // headless execution of STEP_FRAG — no WebGL context in CI) against the core
 // reference through its public interface only. Lives in the render suite:
 // C-024 forbids tests/invariants/ from importing render/.

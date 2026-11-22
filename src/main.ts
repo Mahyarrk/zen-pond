@@ -270,7 +270,7 @@ export function boot(doc: Document = document): () => void {
   if (bootFog && 'density' in bootFog) applyLighting(lighting.getState(), rig, bootFog);
   let lastLightHour = lighting.getEffectiveHour();
 
-  // Render loop — zero per-frame allocations in the hot path (audit finding 2):
+  // Render loop — zero per-frame GPU allocations in the hot path (audit finding 2):
   // every scratch value is a number or a reused instance; pools resize only on
   // rare tier/count changes.
   let raf = 0;
