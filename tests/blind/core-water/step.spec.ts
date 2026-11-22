@@ -71,17 +71,18 @@ describe('C-030 height-field evolution (CPU reference)', () => {
     expect(peak(field)).toBeLessThanOrEqual(peakStart * 0.5);
   });
 
-  it('the peak never grows under free evolution (damping bounds the surface)', () => {
+  it('free evolution stays inside the decay envelope: the peak falls below 1% of its initial value', () => {
     const field = createHeightField(64);
     addImpulse(field, { x: 32, y: 32, amplitude: 4 });
-    let prevPeak = peak(field);
-    let growths = 0;
-    for (let s = 0; s < 200; s++) {
-      stepHeightField(field);
-      const p = peak(field);
-      if (p > prevPeak) growths++;
-      prevPeak = p;
-    }
-    expect(growths).toBe(0);
+    const peakStart = peak(field);
+    for (let s = 0; s < 200; s++) stepHeightField(field);
+    // ADR-003 ruling (option a, t_2d6bfc5e): an inertial wave at the certified
+    // WATER_DAMPING = 0.95 (C-035) is not per-step peak-monotonic — the h_prev
+    // coefficient of -0.95 can overshoot ~1.33x the initial peak on the first
+    // step — so no second-order wave scheme can pass a zero-tolerance
+    // monotonicity gate. The gate is therefore an end-of-free-evolution decay
+    // envelope: after 200 steps with no input, peak <= 1% of the initial peak
+    // (documented constant: 0.01, per the ruling). C-030 wave, C-035 constants.
+    expect(peak(field)).toBeLessThanOrEqual(peakStart * 0.01);
   });
 });

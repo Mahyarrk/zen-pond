@@ -77,7 +77,7 @@ describe('C-034 damping and clamping under arbitrary impulse sequences', () => {
     expect(countViolations(field)).toBe(0);
   });
 
-  it('after the impulses stop, the field decays monotonically in peak height', () => {
+  it('after the impulses stop, the field decays to within 1% of its post-injection peak and stays inside the clamp', () => {
     const field = createHeightField(64);
     const rand = mulberry32(0xa11ce);
     for (let k = 0; k < 50; k++) {
@@ -87,15 +87,14 @@ describe('C-034 damping and clamping under arbitrary impulse sequences', () => {
         amplitude: 1 + rand() * 100,
       });
     }
-    let prev = peak(field);
-    let growths = 0;
-    for (let s = 0; s < 500; s++) {
-      stepHeightField(field);
-      const p = peak(field);
-      if (p > prev) growths++;
-      prev = p;
-    }
-    expect(growths).toBe(0);
-    expect(prev).toBeLessThanOrEqual(WATER_CLAMP + 1e-6);
+    const peakAfterImpulses = peak(field);
+    for (let s = 0; s < 500; s++) stepHeightField(field);
+    // ADR-003 ruling (option a, t_2d6bfc5e): at the certified WATER_DAMPING =
+    // 0.95 (C-035) an inertial wave is not per-step peak-monotonic, so the
+    // gate is an end-of-free-evolution decay envelope: after 500 steps with
+    // no input, peak <= 1% of the post-injection peak (documented constant:
+    // 0.01, per the ruling). The independent C-034 clamp bound check stays.
+    expect(peak(field)).toBeLessThanOrEqual(peakAfterImpulses * 0.01);
+    expect(peak(field)).toBeLessThanOrEqual(WATER_CLAMP + 1e-6);
   });
 });
