@@ -88,7 +88,16 @@ describe('C-034 damping and clamping under arbitrary impulse sequences', () => {
       });
     }
     const peakAfterImpulses = peak(field);
-    for (let s = 0; s < 500; s++) stepHeightField(field);
+    // All 50 impulses are injected above, before the loop starts — this whole
+    // loop is free evolution, so no injection frame can manufacture growth.
+    let growths = 0;
+    let prevPeak = peakAfterImpulses;
+    for (let s = 0; s < 500; s++) {
+      stepHeightField(field);
+      const p = peak(field);
+      if (p > prevPeak + 1e-9) growths++;
+      prevPeak = p;
+    }
     // ADR-003 ruling (option a, t_2d6bfc5e): at the certified WATER_DAMPING =
     // 0.95 (C-035) an inertial wave is not per-step peak-monotonic, so the
     // gate is an end-of-free-evolution decay envelope: after 500 steps with
@@ -96,5 +105,12 @@ describe('C-034 damping and clamping under arbitrary impulse sequences', () => {
     // 0.01, per the ruling). The independent C-034 clamp bound check stays.
     expect(peak(field)).toBeLessThanOrEqual(peakAfterImpulses * 0.01);
     expect(peak(field)).toBeLessThanOrEqual(WATER_CLAMP + 1e-6);
+    // C-030 wave-ness (ADR-003 addendum, comment 93 on t_f6f74ffb): an inertial
+    // second-order scheme overshoots during free evolution (measured >= 193
+    // growth frames here), while pure diffusion h' = (h + K*lap)*D has only
+    // non-negative update weights and by the maximum principle can never grow
+    // its peak (exactly 0 growth frames). This lower bound is what rejects a
+    // blur. Threshold is 1 per the ruling — do not tighten.
+    expect(growths).toBeGreaterThanOrEqual(1);
   });
 });

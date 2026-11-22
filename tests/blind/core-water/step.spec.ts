@@ -75,7 +75,14 @@ describe('C-030 height-field evolution (CPU reference)', () => {
     const field = createHeightField(64);
     addImpulse(field, { x: 32, y: 32, amplitude: 4 });
     const peakStart = peak(field);
-    for (let s = 0; s < 200; s++) stepHeightField(field);
+    let growths = 0;
+    let prevPeak = peakStart;
+    for (let s = 0; s < 200; s++) {
+      stepHeightField(field);
+      const p = peak(field);
+      if (p > prevPeak + 1e-9) growths++;
+      prevPeak = p;
+    }
     // ADR-003 ruling (option a, t_2d6bfc5e): an inertial wave at the certified
     // WATER_DAMPING = 0.95 (C-035) is not per-step peak-monotonic — the h_prev
     // coefficient of -0.95 can overshoot ~1.33x the initial peak on the first
@@ -84,5 +91,12 @@ describe('C-030 height-field evolution (CPU reference)', () => {
     // envelope: after 200 steps with no input, peak <= 1% of the initial peak
     // (documented constant: 0.01, per the ruling). C-030 wave, C-035 constants.
     expect(peak(field)).toBeLessThanOrEqual(peakStart * 0.01);
+    // C-030 wave-ness (ADR-003 addendum, comment 93 on t_f6f74ffb): an inertial
+    // second-order scheme overshoots during free evolution (measured >= 82
+    // growth frames here), while pure diffusion h' = (h + K*lap)*D has only
+    // non-negative update weights and by the maximum principle can never grow
+    // its peak (exactly 0 growth frames). This lower bound is what rejects a
+    // blur. Threshold is 1 per the ruling — do not tighten.
+    expect(growths).toBeGreaterThanOrEqual(1);
   });
 });
