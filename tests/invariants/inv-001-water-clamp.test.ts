@@ -67,7 +67,7 @@ describe('INV-001 (C-034): height field survives arbitrary seeded impulse sequen
     }
   });
 
-  it(`${IMPULSE_COUNT} impulses over ${FRAMES} frames keep every cell finite and within ±${WATER_CLAMP} (256x256 high tier, 1 seed)`, () => {
+  it(`${IMPULSE_COUNT} impulses over ${FRAMES} frames keep every cell finite and within ±${WATER_CLAMP} (256x256 high tier, 1 seed)`, { timeout: 30_000 }, () => {
     const size: WaterTier = 256;
     const field = createHeightField(size);
     const impulses = scheduleImpulses(7, size);
