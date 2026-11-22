@@ -14,7 +14,7 @@ import { buildLightingRig, type LightingRig } from './render/lighting';
 import { createKoiMesh, type KoiMesh } from './render/koiMesh';
 import { createRenderer, webglAvailable } from './render/renderer';
 import { buildScene, computeLetterbox } from './render/scene';
-import { resolveQuality, WATER_SIM_RESOLUTION } from './render/quality';
+import { clampPixelRatio, resolveQuality, WATER_SIM_RESOLUTION } from './render/quality';
 import { createWaterMaterial } from './render/waterMaterial';
 import { createWaterSim } from './render/waterSimGPU';
 import { createLightingClock, type LightingState } from './core/lighting/clock';
@@ -223,7 +223,13 @@ export function boot(doc: Document = document): () => void {
   const phases: number[] = [];
   let koiTriangles = params.koiTriangles;
   const syncKoiMeshes = (): void => {
-    while (koiMeshes.length > pod.koi.length) koiMeshes.pop()?.dispose();
+    while (koiMeshes.length > pod.koi.length) {
+      const gone = koiMeshes.pop();
+      if (gone) {
+        scene.koiGroup.remove(gone.mesh); // dispose() leaves the mesh in the group — ghost fish otherwise
+        gone.dispose();
+      }
+    }
     while (koiMeshes.length < pod.koi.length) {
       koiMeshes.push(createKoiMesh({ triangleBudget: koiTriangles }));
       scene.koiGroup.add(koiMeshes[koiMeshes.length - 1].mesh);
@@ -298,6 +304,8 @@ export function boot(doc: Document = document): () => void {
     // attribute size (pixelRatio× too big) and overflows the viewport.
     canvas.style.width = `${lb.width}px`;
     canvas.style.height = `${lb.height}px`;
+    // DPR changes on zoom/monitor moves; re-apply the C-101 cap on every layout.
+    renderer.setPixelRatio(clampPixelRatio(window.devicePixelRatio || 1));
     renderer.setSize(lb.width, lb.height, false);
   };
   window.addEventListener('resize', layout);
@@ -309,12 +317,16 @@ export function boot(doc: Document = document): () => void {
   let lastLightHour = lighting.getEffectiveHour();
 
   // Read-only verification hook for the WebKit smoke leg (local + CI).
+  // stageKoi parks the pod in a fixed in-view grid so pixel counts are stable.
   (window as unknown as Record<string, unknown>).__ZEN_POND_DEBUG__ = {
     koiCount: (): number => pod.koi.length,
     hour: (): number => lighting.getEffectiveHour(),
     tier: (): QualityTier => currentTier,
-    raiseKoi: (): void => {
-      for (const m of koiMeshes) m.mesh.position.y = 3.4;
+    stageKoi: (): void => {
+      pod.koi.forEach((k, i) => {
+        k.position = { x: -2.4 + (i % 4) * 1.6, y: -0.3, z: -1 - Math.floor(i / 4) * 1.6 };
+        k.velocity = { x: 0, y: 0, z: 0 };
+      });
     },
   };
 

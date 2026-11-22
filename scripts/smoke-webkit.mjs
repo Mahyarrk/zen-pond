@@ -165,13 +165,20 @@ try {
   await setRange(1, 12);
   await page.waitForTimeout(800);
 
+  // Koi are staged in a fixed in-view grid: their swim depth is random, and a
+  // single fish near the camera can outweigh sixteen distant ones in raw pixel
+  // counts, which made this gate flaky.
+  const staged = async () => {
+    await page.evaluate(() => window.__ZEN_POND_DEBUG__.stageKoi());
+    await page.waitForTimeout(150);
+  };
   await setRange(0, 16);
-  await page.waitForTimeout(1200);
+  await staged();
   const o16 = countOrange(decodePng(await page.screenshot()));
   await setRange(0, 1);
-  await page.waitForTimeout(1200);
+  await staged();
   const o1 = countOrange(decodePng(await page.screenshot()));
-  check('koi visibly appear/disappear', o16.n > 300 && o16.n > 1.3 * o1.n + 10,
+  check('koi visibly appear/disappear', o16.n > 300 && o16.n > 3 * o1.n,
     `orange px in daylight: 16 koi=${o16.n} bbox=${o16.bbox}, 1 koi=${o1.n} bbox=${o1.bbox}`);
 
   await browser.close();

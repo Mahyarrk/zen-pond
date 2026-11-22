@@ -13,12 +13,12 @@ import { describe, expect, it } from 'vitest';
 const RESERVED = new Set([
   'active', 'asm', 'cast', 'class', 'common', 'filter', 'fixed', 'flat', 'goto',
   'half', 'image', 'inline', 'input', 'interface', 'long', 'namespace', 'noinline',
-  'output', 'packed', 'partition', 'patch', 'public', 'resource', 'sampler3D',
-  'sampler1D', 'sampler1DShadow', 'sampler2DShadow', 'sampler2DRect',
-  'sampler3DRect', 'sampler2DRectShadow', 'short', 'sizeof', 'static', 'superp',
-  'template', 'this', 'typedef', 'union', 'unsigned', 'using', 'volatile',
-  'external', 'hvec2', 'hvec3', 'hvec4', 'dvec2', 'dvec3', 'dvec4',
-  'fvec2', 'fvec3', 'fvec4',
+  'output', 'packed', 'partition', 'patch', 'public', 'resource', 'sample',
+  'sampler3D', 'sampler1D', 'sampler1DShadow', 'sampler2DShadow', 'sampler2DRect',
+  'sampler3DRect', 'sampler2DRectShadow', 'short', 'sizeof', 'static', 'subroutine',
+  'super', 'superp', 'template', 'this', 'typedef', 'union', 'unsigned', 'using',
+  'volatile', 'with', 'external', 'hvec2', 'hvec3', 'hvec4', 'dvec2', 'dvec3',
+  'dvec4', 'fvec2', 'fvec3', 'fvec4',
 ]);
 
 function* shaderFiles(dir: string): Generator<string> {
