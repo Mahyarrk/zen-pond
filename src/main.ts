@@ -7,6 +7,7 @@
 import { registerServiceWorker } from './platform/pwa';
 import { initPointerInput, type InteractionCore } from './platform/input';
 import { loadSettings, saveSettings } from './platform/storage';
+import { createSettingsPanel } from './platform/settingsPanel';
 import { showNoWebGlFallback } from './platform/fallback/noWebGL';
 import { createAudioGraph, type AudioGraph } from './platform/audio/graph';
 import { buildLightingRig, type LightingRig } from './render/lighting';
@@ -20,13 +21,14 @@ import { createLightingClock, type LightingState } from './core/lighting/clock';
 import {
   clampToPond,
   createPod,
+  setKoiCount,
   updatePod,
   type Pod,
   type Vec3,
 } from './core/koi/behavior';
 import { dropPellet, prunePellets, type Pellet } from './core/koi/pellets';
-import { createQualityState, sampleFrame } from './core/quality/tier';
-import type { QualityTier } from './core/settings/store';
+import { createQualityState, sampleFrame, toggleQuality } from './core/quality/tier';
+import { clampKoiCount, type QualityTier } from './core/settings/store';
 
 // --- event-scale wiring magnitudes (the sim rules themselves stay in core) ---
 const NUDGE_BURST = 3; // C-060 burst; core notes external impulses may exceed cruise for one step
@@ -257,6 +259,33 @@ export function boot(doc: Document = document): () => void {
   const input = initPointerInput(canvas, wireInteraction(world));
   canvas.addEventListener('pointerdown', () => audio.unlock()); // C-072
 
+  // C-080: exactly three controls — koi count, time-of-day override, quality.
+  const panel = createSettingsPanel(
+    doc,
+    {
+      setKoiCount: (requested) => {
+        setKoiCount(pod, requested); // C-041 clamp in core
+        settings.koiCount = clampKoiCount(requested);
+        syncKoiMeshes();
+        saveSettings(settings); // C-081 persists, time override does not
+        return pod.koi.length;
+      },
+      setTimeOverride: (hour) => {
+        lighting.setOverride(hour); // C-051 session-only, never persisted
+        return lighting.getEffectiveHour();
+      },
+      toggleQuality: () => {
+        const next = toggleQuality(quality); // C-102 high <-> low
+        currentTier = next;
+        applyTier(next);
+        saveSettings({ koiCount: settings.koiCount, qualityTier: next });
+        return next;
+      },
+    },
+    { koiCount: settings.koiCount, hour: lighting.getEffectiveHour(), tier: currentTier },
+  );
+  doc.body.appendChild(panel.element);
+
   const layout = (): void => {
     const lb = computeLetterbox(window.innerWidth, window.innerHeight); // C-004
     canvas.style.left = `${lb.x}px`;
@@ -287,6 +316,7 @@ export function boot(doc: Document = document): () => void {
     if (tier !== currentTier) {
       currentTier = tier;
       applyTier(tier);
+      panel.showTier(tier); // keep the C-080 control honest
       saveSettings({ koiCount: settings.koiCount, qualityTier: tier }); // C-081
     }
 
