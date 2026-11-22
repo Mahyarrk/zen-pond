@@ -32,3 +32,28 @@ jobs:
         run: npm run build
       - name: LICENSES.md drift check
         run: npm run licenses:check
+
+  # WebKit smoke leg (Safari engine): Chrome compiles shaders Safari refuses
+  # (reserved words), so the standard gate alone let a koi-invisible site ship.
+  # Linux WebKit — no macOS minutes spent. Hotfix 2026-11-23.
+  smoke-webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: install
+        run: npm ci
+      - name: build
+        run: npm run build
+      # playwright is NOT a project dependency (blind C-013 bans it): installed
+      # --no-save here only, so package.json/package-lock.json stay untouched
+      # and the C-013/C-011 blind contracts still pass verbatim.
+      - name: webkit browser (CI-only, --no-save)
+        run: npm i --no-save playwright@1.65.1 && npx playwright install --with-deps webkit
+      - name: webkit smoke (GLSL errors, canvas box, controls, visible mutation)
+        run: npm run smoke:webkit
