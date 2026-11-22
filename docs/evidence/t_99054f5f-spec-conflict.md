@@ -1,8 +1,12 @@
 # t_99054f5f — spec conflict: blind core-water peak-monotonicity vs C-030/C-035
 
-Status: BLOCKED. Implementation is complete and every other gate is green; two
-blind assertions are unsatisfiable as written. Per SOUL §6 this is a
-`spec-conflict:` block, not a test to edit (tests/blind/ is off-limits to me).
+Status: RESOLVED — the analysis below stands, and the defect it describes was
+confirmed by ADR-003. The two assertions have since been replaced by their
+author; this implementation is green on the repair. See §Resolution at the end.
+
+At the time of writing the implementation was complete and every other gate was
+green; two blind assertions were unsatisfiable as written. Per SOUL §6 that was
+a `spec-conflict:` block, not a test to edit (tests/blind/ is off-limits to me).
 
 ## The two failing assertions
 
@@ -87,11 +91,11 @@ steps respectively. Every other assertion in the suite passes: 66/68 tests,
 | blind scaffold | 34/34 | 0 |
 | blind core-water | 24/26 pass, 2 fail | 1 |
 
-## The decision needed
+## The decision that was needed
 
 The blind suite's two peak-monotonicity assertions and C-035's certified
-`WATER_DAMPING = 0.95` cannot both hold. One of these must change, and only
-g-architect / Mahyar can choose:
+`WATER_DAMPING = 0.95` cannot both hold. One of these had to change, and only
+g-architect / Mahyar could choose:
 
 - **(a) Fix the blind tests** (suite author's line): replace zero-tolerance
   per-step `max|h|` monotonicity with the clause-level property that actually
@@ -110,3 +114,25 @@ inertial scheme — it forbids the inertia that makes the surface a wave, and it
 passes a scheme that is not a wave at all (finding 6). But the call is not mine:
 I will not edit tests/blind/, and I will not silently pick a non-certified damping
 value, nor delete the inertia, to turn the suite green.
+
+## Resolution (ADR-003, and this branch)
+
+`t_f6f74ffb` ruled option (a): the assertion was the defect, not the constants.
+The suite's author then landed two changes, neither by this implementation:
+
+- `9550498` — the two peak-monotonicity assertions replaced by end-of-free-
+  evolution decay envelopes (`peak <= 1%` of the reference peak after 200 / 500
+  steps). Per-step finiteness and clamp checks unchanged.
+- `688eec9` — the C-030 wave-ness assertion (`growths >= 1` during free
+  evolution), added because the envelope alone is satisfied by pure diffusion.
+
+This branch is `688eec9` plus this implementation (re-cut from `bad7f14` onto
+the repaired suite; commit `9996c80`'s `src/` and `tests/unit/` trees taken
+verbatim). Gates on it: lint, typecheck, build, licenses:check, check:precache,
+check:bundle-size all EXIT=0; `npx vitest run` 68/68 across 12 files.
+
+Discrimination re-checked on the repaired suite (scratch clone, `src` only):
+deleting the inertia — `h' = (c + K*lap)*D`, the decaying blur C-030 prohibits —
+gives 2 failed | 24 passed of 26, failing exactly the two wave-ness assertions.
+The gate now separates the wave from the blur; it no longer separates them in
+reverse.
