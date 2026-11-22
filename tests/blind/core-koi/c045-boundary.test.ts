@@ -2,7 +2,7 @@
 // C-045: no koi may leave the pond boundary volume under any behavior, interaction or frame rate;
 // position is clamped in core after every update.
 import { describe, expect, it } from 'vitest';
-import { POND_BOUNDS, clampToPond, createPod, updatePod, type Koi, type Vec3 } from '../../../src/core/koi/behavior';
+import { POND_BOUNDS, clampToPond, createPod, updatePod, type Vec3 } from '../../../src/core/koi/behavior';
 import { rng } from './_rng';
 
 const EPS = 1e-9;
