@@ -61,8 +61,10 @@ varying vec3 vNormal;
 varying vec3 vWorldPos;
 void main() {
   // Orange-white koi pattern: patches keyed off body position.
-  float patch = smoothstep(0.4, 0.6, sin(vWorldPos.z * 2.3) * cos(vWorldPos.x * 3.1));
-  vec3 base = mix(uBase, uPatch, patch);
+  // koiPatch, not patch: patch is a reserved word; Safari/ANGLE refuses
+  // to compile the program and every koi disappears (2026-11-23 hotfix).
+  float koiPatch = smoothstep(0.4, 0.6, sin(vWorldPos.z * 2.3) * cos(vWorldPos.x * 3.1));
+  vec3 base = mix(uBase, uPatch, koiPatch);
   float lambert = max(dot(normalize(vNormal), normalize(uLightDir)), 0.0);
   gl_FragColor = vec4(base * (0.35 + 0.65 * lambert), 1.0);
 }

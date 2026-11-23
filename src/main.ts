@@ -14,7 +14,7 @@ import { buildLightingRig, type LightingRig } from './render/lighting';
 import { createKoiMesh, type KoiMesh } from './render/koiMesh';
 import { createRenderer, webglAvailable } from './render/renderer';
 import { buildScene, computeLetterbox } from './render/scene';
-import { resolveQuality, WATER_SIM_RESOLUTION } from './render/quality';
+import { clampPixelRatio, resolveQuality, WATER_SIM_RESOLUTION } from './render/quality';
 import { createWaterMaterial } from './render/waterMaterial';
 import { createWaterSim } from './render/waterSimGPU';
 import { createLightingClock, type LightingState } from './core/lighting/clock';
@@ -172,10 +172,13 @@ export function applyLighting(
   state: LightingState,
   rig: LightingRig,
   fog: { color: { setRGB(r: number, g: number, b: number): void }; density: number },
+  /** Water sky reflectance tracks the same time-of-day color (uSkyColor == day fog color by design). */
+  sky?: { setRGB(r: number, g: number, b: number): void },
 ): void {
   rig.apply(state);
   fog.color.setRGB(state.fog.color.r, state.fog.color.g, state.fog.color.b);
   fog.density = state.fog.density;
+  if (sky) sky.setRGB(state.fog.color.r, state.fog.color.g, state.fog.color.b);
 }
 
 /**
@@ -220,7 +223,13 @@ export function boot(doc: Document = document): () => void {
   const phases: number[] = [];
   let koiTriangles = params.koiTriangles;
   const syncKoiMeshes = (): void => {
-    while (koiMeshes.length > pod.koi.length) koiMeshes.pop()?.dispose();
+    while (koiMeshes.length > pod.koi.length) {
+      const gone = koiMeshes.pop();
+      if (gone) {
+        scene.koiGroup.remove(gone.mesh); // dispose() leaves the mesh in the group — ghost fish otherwise
+        gone.dispose();
+      }
+    }
     while (koiMeshes.length < pod.koi.length) {
       koiMeshes.push(createKoiMesh({ triangleBudget: koiTriangles }));
       scene.koiGroup.add(koiMeshes[koiMeshes.length - 1].mesh);
@@ -290,14 +299,36 @@ export function boot(doc: Document = document): () => void {
     const lb = computeLetterbox(window.innerWidth, window.innerHeight); // C-004
     canvas.style.left = `${lb.x}px`;
     canvas.style.top = `${lb.y}px`;
+    // CSS size must track the letterbox rect explicitly: setSize(w, h, false)
+    // scales only the drawing buffer, so without this the canvas displays at
+    // attribute size (pixelRatio× too big) and overflows the viewport.
+    canvas.style.width = `${lb.width}px`;
+    canvas.style.height = `${lb.height}px`;
+    // DPR changes on zoom/monitor moves; re-apply the C-101 cap on every layout.
+    renderer.setPixelRatio(clampPixelRatio(window.devicePixelRatio || 1));
     renderer.setSize(lb.width, lb.height, false);
   };
   window.addEventListener('resize', layout);
   layout();
 
   const bootFog = scene.scene.fog;
-  if (bootFog && 'density' in bootFog) applyLighting(lighting.getState(), rig, bootFog);
+  if (bootFog && 'density' in bootFog)
+    applyLighting(lighting.getState(), rig, bootFog, waterMat.uniforms.uSkyColor.value);
   let lastLightHour = lighting.getEffectiveHour();
+
+  // Read-only verification hook for the WebKit smoke leg (local + CI).
+  // stageKoi parks the pod in a fixed in-view grid so pixel counts are stable.
+  (window as unknown as Record<string, unknown>).__ZEN_POND_DEBUG__ = {
+    koiCount: (): number => pod.koi.length,
+    hour: (): number => lighting.getEffectiveHour(),
+    tier: (): QualityTier => currentTier,
+    stageKoi: (): void => {
+      pod.koi.forEach((k, i) => {
+        k.position = { x: -2.4 + (i % 4) * 1.6, y: -0.3, z: -1 - Math.floor(i / 4) * 1.6 };
+        k.velocity = { x: 0, y: 0, z: 0 };
+      });
+    },
+  };
 
   // Render loop — zero per-frame GPU allocations in the hot path (audit finding 2):
   // every scratch value is a number or a reused instance; pools resize only on
@@ -327,14 +358,17 @@ export function boot(doc: Document = document): () => void {
     if (fog && 'density' in fog && !(Math.abs(hour - lastLightHour) < 0.05)) {
       // Throttled: getState derives fresh objects; ~3-minute game-time cadence.
       lastLightHour = hour;
-      applyLighting(lighting.getState(), rig, fog);
+      applyLighting(lighting.getState(), rig, fog, waterMat.uniforms.uSkyColor.value);
     }
 
     for (let i = 0; i < pod.koi.length; i++) {
       const koi = pod.koi[i];
       const entry = koiMeshes[i];
       const speed = Math.hypot(koi.velocity.x, koi.velocity.z);
-      entry.mesh.position.set(koi.position.x, koi.position.y + 0.15, koi.position.z);
+      // Render offset: core spawns koi at y=-0.3; +0.15 left ~95% of the body
+      // under the opaque y=0 water plane (koi invisible — 2026-11-23 hotfix).
+      // Widest cross-section half-height ≈ 0.33, so +0.4 shows the dorsal dome.
+      entry.mesh.position.set(koi.position.x, koi.position.y + 0.4, koi.position.z);
       entry.mesh.rotation.y = Math.atan2(koi.velocity.x, koi.velocity.z);
       phases[i] = (phases[i] ?? 0) + dt * (2 + speed * 3);
       entry.setBend(phases[i], 0.2 + Math.min(0.3, speed * 0.2));
