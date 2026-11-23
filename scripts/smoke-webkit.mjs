@@ -80,15 +80,31 @@ const check = (name, ok, detail = '') => {
 };
 
 // --- run ---
-const preview = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore' });
+// Spawn the project's own vite binary (npx resolution differs on runners) bound
+// explicitly to 127.0.0.1 (default 'localhost' can be IPv6-only in CI), with
+// stdout/stderr captured so a preview failure is diagnosable from the log alone.
+const previewBin = new URL('../node_modules/.bin/vite', import.meta.url);
+const preview = spawn(process.execPath, [previewBin.pathname,
+  'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort']);
+let previewLog = '';
+preview.stdout.on('data', (d) => { previewLog += d; });
+preview.stderr.on('data', (d) => { previewLog += d; });
+let previewExit = null;
+preview.on('exit', (code) => { previewExit = code; });
 try {
   const { webkit } = await import('playwright');
-  let up = false;
-  for (let i = 0; i < 60 && !up; i++) {
+  // 60 s budget; any HTTP answer counts as up (assertions judge correctness).
+  let up = false, status = 0;
+  for (let i = 0; i < 120 && !up; i++) {
+    if (previewExit !== null) break;
     await new Promise((r) => setTimeout(r, 500));
-    up = await fetch(BASE_URL).then((r) => r.ok).catch(() => false);
+    status = await fetch(BASE_URL).then((r) => r.status).catch(() => 0);
+    up = status > 0;
   }
-  if (!up) throw new Error('vite preview never came up');
+  if (!up) {
+    const tail = previewLog.trim().split('\n').slice(-10).join('\n');
+    throw new Error(`vite preview never came up (exit=${previewExit ?? 'running'}, last status=${status})\nvite output tail:\n${tail || '(none)'}`);
+  }
 
   const browser = await webkit.launch();
   const ctx = await browser.newContext({
