@@ -17,7 +17,8 @@ The site is served under the base path `/zen-pond/` (GitHub Pages).
     npm run dev       # vite dev server
     npm run lint      # eslint
     npm run typecheck # tsc --noEmit
-    npm test          # vitest (tests/unit + tests/blind)
+    npm test          # vitest (tests/unit + tests/blind + tests/invariants)
+    npm run smoke:webkit # Safari-engine render smoke (builds first; installs playwright ad hoc)
     npm run licenses  # regenerate LICENSES.md after dependency changes
 
 ## Structure
