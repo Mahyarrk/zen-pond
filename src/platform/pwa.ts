@@ -4,5 +4,8 @@
 // no scope option is passed, keeping the registration free of any foreign
 // scope. Downstream tickets extend this shell (install prompt, updates).
 export function registerServiceWorker(): void {
-  navigator.serviceWorker.register('/zen-pond/sw.js');
+  // Absolute path so the default scope is exactly /zen-pond/ (C-092). The
+  // worker exists only in builds; in `vite dev` this 404s, so swallow the
+  // rejection instead of littering the console with an unhandled error.
+  navigator.serviceWorker.register('/zen-pond/sw.js').catch(() => {});
 }

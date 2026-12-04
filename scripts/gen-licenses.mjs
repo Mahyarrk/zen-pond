@@ -6,7 +6,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ALLOWED = /\b(MIT|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|ISC|0BSD)\b/;
+// C-011 scope: what the project itself declares (runtime + build deps in
+// package.json); transitive packages of the toolchain are covered by those.
+// BlueOak-1.0.0 and Python-2.0 are OSI-approved permissive licenses.
+const ALLOWED = /\b(MIT|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|ISC|0BSD|BlueOak-1\.0\.0|Python-2\.0)\b/;
 const DISALLOWED = /\b(A?GPL-[\d.]+|LGPL-[\d.]+|SSPL-[\d.]+|MPL-[\d.]+|CC-BY-NC[\w.-]*|UNLICENSED|UNKNOWN)\b/;
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
