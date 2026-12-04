@@ -15,4 +15,4 @@ Regenerated on every dependency change; CI fails on drift (C-113).
 | typescript | 5.9.3 | Apache-2.0 |
 | typescript-eslint | 8.73.0 | MIT |
 | vite | 6.4.6 | MIT |
-| vitest | 3.2.7 | MIT |
+| vitest | 5.1.2 | MIT |
