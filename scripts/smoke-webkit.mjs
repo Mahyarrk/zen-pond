@@ -92,7 +92,9 @@ preview.stderr.on('data', (d) => { previewLog += d; });
 let previewExit = null;
 preview.on('exit', (code) => { previewExit = code; });
 try {
-  const { webkit } = await import('playwright');
+  // Engine selectable for C-014 coverage (SMOKE_ENGINE=firefox|chromium|webkit); CI keeps webkit.
+  const engineName = process.env.SMOKE_ENGINE ?? 'webkit';
+  const { [engineName]: engine } = await import('playwright');
   // 60 s budget; any HTTP answer counts as up (assertions judge correctness).
   let up = false, status = 0;
   for (let i = 0; i < 120 && !up; i++) {
@@ -106,7 +108,7 @@ try {
     throw new Error(`vite preview never came up (exit=${previewExit ?? 'running'}, last status=${status})\nvite output tail:\n${tail || '(none)'}`);
   }
 
-  const browser = await webkit.launch();
+  const browser = await engine.launch();
   const ctx = await browser.newContext({
     viewport: { width: W, height: H },
     deviceScaleFactor: 2, // C-101 cap is 2; Retina sharpness is part of the fix
