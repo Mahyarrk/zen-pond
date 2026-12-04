@@ -10,7 +10,7 @@ finding, not a test to change.
     npm ci
     npx vitest run tests/blind/scaffold
 
-`offline-build.test.ts` builds the site itself (in a throwaway copy of the repo),
+`pwa.test.ts` builds the site itself (in a throwaway copy of the repo),
 so no prior `npm run build` is required and the working tree is not touched.
 Suite takes roughly 10-30 s including two Vite builds.
 
@@ -23,8 +23,7 @@ The repo's vitest configuration must let `tests/blind/**/*.test.ts` be collected
 |---|---|
 | stack.test.ts | C-010, C-012 (vite base), C-013 |
 | licenses.test.ts | C-011, C-113 |
-| pwa-shell.test.ts | C-090, C-092 (registration scope) |
-| offline-build.test.ts | C-012 (dist URLs), C-091, C-092 (SW location, origin guard), C-093 |
+| pwa.test.ts | C-090, C-092 (registration scope), C-012 (dist URLs), C-091, C-092 (SW location, origin guard), C-093 |
 | ci-policy.test.ts | C-110, C-111, C-112 |
 | helpers.test.ts | self-check of the parsing helpers (no repo access) |
 

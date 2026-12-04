@@ -9,7 +9,9 @@ import { listFiles, p } from './helpers';
 const dir = p('.github', 'workflows');
 const files = listFiles(dir).filter((f) => /\.ya?ml$/.test(f));
 const wf = files.map((f) => ({ f, t: readFileSync(join(dir, f), 'utf8') }));
-const pr = wf.filter((w) => /pull_request/.test(w.t));
+// pull_request(?!_target): pull_request_target checks out untrusted PR code with
+// repo secrets — it must never appear (audit: `/pull_request/` matched it too).
+const pr = wf.filter((w) => /pull_request(?!_target)/.test(w.t));
 const tags = wf.filter((w) => /^\s*tags:/m.test(w.t));
 const runsOn = (t: string) => [...t.matchAll(/runs-on:\s*(.+)/g)].map((m) => m[1].trim());
 const all = (re: RegExp) => wf.filter((w) => re.test(w.t)).map((w) => w.f);
@@ -49,7 +51,7 @@ describe('C-111 the full matrix runs only on milestone tags', () => {
   });
 
   it('never runs on pull_request', () => {
-    expect(tags.filter((w) => /pull_request/.test(w.t)).map((w) => w.f)).toEqual([]);
+    expect(tags.filter((w) => /pull_request(?!_target)/.test(w.t)).map((w) => w.f)).toEqual([]);
   });
 });
 
@@ -57,5 +59,35 @@ describe('C-112 no CI workflow publishes, merges, tags or deploys', () => {
   it('contains no release, push, tag, merge or deploy command', () => {
     const forbidden = /(gh\s+release|npm\s+publish|git\s+push|git\s+tag|gh\s+pr\s+merge|actions\/deploy-pages|peaceiris|pages-action|softprops\/action-gh-release|deploy-pages)/;
     expect(all(forbidden), 'workflow(s) publish/deploy (C-112 forbids it)').toEqual([]);
+  });
+});
+
+describe('audit hardening: workflows stay least-privilege and SHA-pinned', () => {
+  it('pull_request_target is never used as a trigger', () => {
+    expect(all(/pull_request_target/), 'workflow(s) use pull_request_target (untrusted code + repo secrets)').toEqual([]);
+  });
+
+  it('every workflow declares read-only permissions', () => {
+    for (const w of wf) {
+      expect(w.t, `${w.f} has no permissions: block`).toMatch(/^permissions:/m);
+      const block = w.t.slice(w.t.indexOf('permissions:')).match(/permissions:\n((?:\s+.*\n)+)/)?.[1] ?? '';
+      expect(block, `${w.f} grants write access`).not.toMatch(/write/);
+      expect(w.t, `${w.f} grants write-all`).not.toMatch(/write-all/);
+      expect(block, `${w.f} permissions must be contents-only`).toMatch(/contents:\s*read/);
+    }
+  });
+
+  it('every action is pinned to a full commit SHA, not a tag', () => {
+    const uses = wf.flatMap((w) => [...w.t.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]));
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) {
+      expect(u, `${u} is not SHA-pinned (mutable tag refs can be hijacked)`).toMatch(/@[\da-f]{40}$/);
+    }
+  });
+
+  it('the milestone checks run as actual npm commands, not just words in comments', () => {
+    const body = tags.map((w) => w.t).join('\n');
+    expect(body, 'no run: invocation of the precache check').toMatch(/run:.*(npm run check:precache|node scripts\/check-precache)/);
+    expect(body, 'no run: invocation of the bundle-size check').toMatch(/run:.*(npm run check:bundle-size|node scripts\/check-bundle-size)/);
   });
 });
