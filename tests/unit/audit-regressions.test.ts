@@ -30,3 +30,18 @@ describe('index.html links survive both dev and build base handling', () => {
     }
   });
 });
+
+describe('the composition root drives the interaction tick', () => {
+  // Without input.tick() in the render loop, pellet cadence (C-062) and the
+  // 2s drag cap (C-061) are dead code — verified live 2026-12-05: holds
+  // dropped zero pellets until this wire existed.
+  it('main.ts calls input.tick in the frame loop', () => {
+    expect(text('src', 'main.ts')).toMatch(/input\.tick\(/);
+  });
+
+  it('the debug hooks expose impulse and pellet counters', () => {
+    const main = text('src', 'main.ts');
+    expect(main).toMatch(/impulseCount:\s*\(/);
+    expect(main).toMatch(/pelletCount:\s*\(/);
+  });
+});

@@ -242,10 +242,14 @@ export function boot(doc: Document = document): () => void {
   const quality = createQualityState(settings.qualityTier);
   let currentTier = settings.qualityTier;
 
+  let impulseCount = 0; // read-only observability: impulses queued into the GPU sim
   const world: PondWorld = {
     pod,
     pellets: [],
-    impulse: (u, v, amplitude) => sim.impulse(u, v, amplitude),
+    impulse: (u, v, amplitude) => {
+      impulseCount++;
+      sim.impulse(u, v, amplitude);
+    },
     audio,
     pondPointAt: (x, y) => createPondMapper(canvas, scene.camera).pointAt(x, y),
     nowMs: () => performance.now(),
@@ -326,6 +330,8 @@ export function boot(doc: Document = document): () => void {
     koiCount: (): number => pod.koi.length,
     hour: (): number => lighting.getEffectiveHour(),
     tier: (): QualityTier => currentTier,
+    impulseCount: (): number => impulseCount,
+    pelletCount: (): number => world.pellets.length,
     stageKoi: (): void => {
       pod.koi.forEach((k, i) => {
         k.position = { x: -2.4 + (i % 4) * 1.6, y: -0.3, z: -1 - Math.floor(i / 4) * 1.6 };
@@ -343,6 +349,8 @@ export function boot(doc: Document = document): () => void {
     const frameMs = nowMs - last;
     last = nowMs;
     const dt = Math.min(frameMs, 50) / 1000;
+
+    input.tick(nowMs); // C-062 pellet cadence + C-061 drag cap — driven by the frame clock
 
     world.pellets = prunePellets(world.pellets, nowMs) as Pellet[]; // C-063 expiry
     updatePod(pod, dt, world.pellets);
