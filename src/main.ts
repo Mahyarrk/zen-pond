@@ -307,6 +307,10 @@ export function boot(doc: Document = document): () => void {
     // DPR changes on zoom/monitor moves; re-apply the C-101 cap on every layout.
     renderer.setPixelRatio(clampPixelRatio(window.devicePixelRatio || 1));
     renderer.setSize(lb.width, lb.height, false);
+    // Keep the settings panel inside the portrait strip on letterboxed
+    // (landscape/desktop) viewports instead of floating over the margins.
+    panel.element.style.left = `calc(${lb.x}px + 0.75rem)`;
+    panel.element.style.maxWidth = `calc(${lb.width}px - 1.5rem)`;
   };
   window.addEventListener('resize', layout);
   layout();

@@ -42,6 +42,8 @@ export function createSettingsPanel(
   panel.style.zIndex = '1';
   panel.style.left = '0.75rem';
   panel.style.bottom = '0.75rem';
+  // The scene is dark in every lighting state — controls need light text.
+  panel.style.color = '#d8dee6';
 
   // 1/3 — C-041 koi count, clamped range 1..16.
   const count = doc.createElement('input');
@@ -82,6 +84,11 @@ export function createSettingsPanel(
     const row = doc.createElement('label');
     row.textContent = label;
     row.append(control);
+    // Unbreakable label+control unit: on narrow letterboxed strips the panel
+    // wraps between controls, never splitting a label from its control.
+    row.style.display = 'inline-flex';
+    row.style.alignItems = 'center';
+    row.style.gap = '0.35rem';
     panel.append(row);
   }
   return {
