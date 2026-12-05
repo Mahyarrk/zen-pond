@@ -7,6 +7,7 @@
 // and lily pads — no more floating-slab look.
 import {
   BoxGeometry,
+  CanvasTexture,
   CircleGeometry,
   Color,
   ConeGeometry,
@@ -20,7 +21,9 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
+  RepeatWrapping,
   RingGeometry,
+  SRGBColorSpace,
   Scene,
   SphereGeometry,
 } from 'three';
@@ -31,6 +34,31 @@ import { POND_RADIUS } from '../core/koi/behavior';
 
 /** Portrait aspect (9:16). The scene is composed for it (C-004). */
 export const PORTRAIT_ASPECT = 9 / 16;
+
+/**
+ * Procedural speckle texture: mottled blotches over a base colour, so grounds
+ * and stone read as material instead of flat plastic. No asset files (C-013).
+ */
+function speckleTexture(base: string, tones: string[], repeat = 1): CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 1100; i++) {
+    ctx.fillStyle = tones[i % tones.length];
+    ctx.globalAlpha = 0.06 + ((i * 37) % 10) / 40;
+    ctx.beginPath();
+    ctx.arc((i * 71) % size, (i * 41) % size, 2 + ((i * 13) % 16), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  return tex;
+}
 
 /**
  * Letterbox region for a viewport: portrait rectangle centered inside a
@@ -64,7 +92,11 @@ export function buildScene(tier: QualityTier): PondScene {
   // Garden floor the pond sits in; fog swallows it at distance.
   const garden = new Mesh(
     new CircleGeometry(45, 48),
-    new MeshStandardMaterial({ color: new Color(0x3a4530), roughness: 1 }),
+    new MeshStandardMaterial({
+      color: new Color(0x3a4530),
+      roughness: 1,
+      map: speckleTexture('#3a4530', ['#42522f', '#33402c', '#4c5c33'], 7),
+    }),
   );
   garden.rotation.x = -Math.PI / 2;
   garden.position.y = -0.18;
@@ -82,7 +114,11 @@ export function buildScene(tier: QualityTier): PondScene {
   // Sand/pebble bank ring between the coping and the lawn.
   const bank = new Mesh(
     new RingGeometry(waterRadius + 0.6, waterRadius + 3.2, 48),
-    new MeshStandardMaterial({ color: new Color(0x8a7a5c), roughness: 1 }),
+    new MeshStandardMaterial({
+      color: new Color(0x8a7a5c),
+      roughness: 1,
+      map: speckleTexture('#8a7a5c', ['#96865f', '#7d6f52', '#a08f6a'], 4),
+    }),
   );
   bank.rotation.x = -Math.PI / 2;
   bank.position.y = -0.05;
@@ -100,8 +136,16 @@ export function buildScene(tier: QualityTier): PondScene {
   scene.add(coping);
 
   // Stone coping ring around the waterline: the pond reads as built, not cut.
-  const stoneMaterial = new MeshStandardMaterial({ color: new Color(0x6f6a63), roughness: 0.9 });
-  const granite = new MeshStandardMaterial({ color: new Color(0x7d786f), roughness: 0.85 });
+  const stoneMaterial = new MeshStandardMaterial({
+    color: new Color(0x6f6a63),
+    roughness: 0.9,
+    map: speckleTexture('#6f6a63', ['#7a756d', '#625d57', '#837d74'], 2),
+  });
+  const granite = new MeshStandardMaterial({
+    color: new Color(0x7d786f),
+    roughness: 0.85,
+    map: speckleTexture('#7d786f', ['#8a857c', '#6e6960', '#948e84'], 2),
+  });
   const stones = new Group();
   stones.name = 'stones';
   const COPING = waterRadius + 0.28;
@@ -234,7 +278,7 @@ export function buildScene(tier: QualityTier): PondScene {
   );
   let li = 0;
   for (let i = 0; i < 14; i++) {
-    const grove = i < 8 ? { x: -3.6, z: -9.6 } : { x: 4.2, z: -11.2 };
+    const grove = i < 8 ? { x: -6.6, z: -5.2 } : { x: 7.6, z: -5.8 };
     const ox = ((i * 41) % 100) / 100 * 2.2 - 1.1;
     const oz = ((i * 67) % 100) / 100 * 2.2 - 1.1;
     const h = 2.2 + ((i * 23) % 10) / 14;
@@ -254,11 +298,15 @@ export function buildScene(tier: QualityTier): PondScene {
 
   // Sakura near the pond's west bank: the pink accent of the garden.
   const sakuraTrunk = new Mesh(new CylinderGeometry(0.13, 0.2, 1.5, 6), trunkMaterial);
-  sakuraTrunk.position.set(-4.4, 0.6, -1.2);
-  const sakuraCanopy = new Mesh(new DodecahedronGeometry(1.2, 0), new MeshStandardMaterial({ color: new Color(0xe3b0bc), roughness: 0.9 }));
-  sakuraCanopy.position.set(-4.4, 1.9, -1.2);
+  sakuraTrunk.position.set(-5.1, 0.6, -2.7);
+  const sakuraCanopy = new Mesh(new DodecahedronGeometry(1.2, 0), new MeshStandardMaterial({
+    color: new Color(0xe3b0bc),
+    roughness: 0.9,
+    map: speckleTexture('#e3b0bc', ['#e8bcc6', '#d9a2b0', '#efc9d2'], 2),
+  }));
+  sakuraCanopy.position.set(-5.1, 1.9, -2.7);
   const sakuraBloom = new Mesh(new DodecahedronGeometry(0.8, 0), new MeshStandardMaterial({ color: new Color(0xf0c4cd), roughness: 0.9 }));
-  sakuraBloom.position.set(-4.75, 2.45, -1.45);
+  sakuraBloom.position.set(-5.45, 2.45, -2.95);
   sakuraTrunk.castShadow = true;
   sakuraCanopy.castShadow = true;
   sakuraBloom.castShadow = true;
