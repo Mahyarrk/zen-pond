@@ -98,5 +98,9 @@ export function buildScene(tier: QualityTier): PondScene {
   camera.position.set(0, 9, 9);
   camera.lookAt(0, 0, -1);
 
+  // The void beyond the pond far edge; applyLighting tracks it to the fog color
+  // so the horizon never reads as a hard black seam in daylight.
+  scene.background = new Color(0x0b0e14);
+
   return { scene, camera, params, water: pond, koiGroup, stones, lantern };
 }
