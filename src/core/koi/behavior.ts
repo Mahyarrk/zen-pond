@@ -27,6 +27,13 @@ export const POND_BOUNDS: { min: Vec3; max: Vec3 } = {
   max: { x: 10, y: 0.6, z: 10 },
 };
 
+/**
+ * The pond is circular: koi are clamped inside this radius around the centre
+ * (still inside POND_BOUNDS, so both the box and circle invariants hold).
+ */
+export const POND_RADIUS = 5;
+export const POND_CENTER = { x: 0, z: 0 };
+
 export interface Obstacle {
   kind: 'circle';
   center: { x: number; z: number };
@@ -75,11 +82,18 @@ const len = (v: Vec3): number => Math.hypot(v.x, v.y, v.z);
 export function clampToPond(p: Vec3): Vec3 {
   const axis = (v: number, lo: number, hi: number): number =>
     Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : (lo + hi) / 2;
-  return {
+  const clamped = {
     x: axis(p.x, POND_BOUNDS.min.x, POND_BOUNDS.max.x),
     y: axis(p.y, POND_BOUNDS.min.y, POND_BOUNDS.max.y),
     z: axis(p.z, POND_BOUNDS.min.z, POND_BOUNDS.max.z),
   };
+  // Circular waterline: pull the point back inside POND_RADIUS.
+  const r = Math.hypot(clamped.x - POND_CENTER.x, clamped.z - POND_CENTER.z);
+  if (Number.isFinite(r) && r > POND_RADIUS) {
+    clamped.x = POND_CENTER.x + ((clamped.x - POND_CENTER.x) / r) * POND_RADIUS;
+    clamped.z = POND_CENTER.z + ((clamped.z - POND_CENTER.z) / r) * POND_RADIUS;
+  }
+  return clamped;
 }
 
 const clampCount = (raw: number): number => {
