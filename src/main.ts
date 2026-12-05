@@ -355,6 +355,14 @@ export function boot(doc: Document = document): () => void {
     tier: (): QualityTier => currentTier,
     impulseCount: (): number => impulseCount,
     pelletCount: (): number => world.pellets.length,
+    light: (): unknown => ({
+      dir: +rig.directional.intensity.toFixed(2),
+      hemi: +rig.hemisphere.intensity.toFixed(2),
+      fog: scene.scene.fog && 'color' in scene.scene.fog ? (scene.scene.fog as { color: { getHexString(): string } }).color.getHexString() : null,
+      bg: scene.scene.background && 'getHexString' in scene.scene.background ? (scene.scene.background as { getHexString(): string }).getHexString() : null,
+      backdropRef: backdrop === scene.scene.background,
+      hour: lighting.getEffectiveHour(),
+    }),
     toggleWater: (): void => { scene.water.visible = !scene.water.visible; },
     stageKoi: (): void => {
       pod.koi.forEach((k, i) => {

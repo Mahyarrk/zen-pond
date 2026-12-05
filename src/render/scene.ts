@@ -95,9 +95,9 @@ export function buildScene(tier: QualityTier): PondScene {
   const garden = new Mesh(
     new CircleGeometry(45, 48),
     new MeshStandardMaterial({
-      color: new Color(0x3a4530),
+      color: new Color(0xffffff),
       roughness: 1,
-      map: speckleTexture('#3a4530', ['#42522f', '#33402c', '#4c5c33'], 7) ?? undefined,
+      map: speckleTexture('#4a5a38', ['#54682f', '#41522e', '#5e7038'], 7) ?? undefined,
     }),
   );
   garden.rotation.x = -Math.PI / 2;
@@ -117,9 +117,9 @@ export function buildScene(tier: QualityTier): PondScene {
   const bank = new Mesh(
     new RingGeometry(waterRadius + 0.6, waterRadius + 3.2, 48),
     new MeshStandardMaterial({
-      color: new Color(0x8a7a5c),
+      color: new Color(0xffffff),
       roughness: 1,
-      map: speckleTexture('#8a7a5c', ['#96865f', '#7d6f52', '#a08f6a'], 4) ?? undefined,
+      map: speckleTexture('#a8976f', ['#b5a47a', '#97875f', '#bfae83'], 4) ?? undefined,
     }),
   );
   bank.rotation.x = -Math.PI / 2;
@@ -139,14 +139,14 @@ export function buildScene(tier: QualityTier): PondScene {
 
   // Stone coping ring around the waterline: the pond reads as built, not cut.
   const stoneMaterial = new MeshStandardMaterial({
-    color: new Color(0x6f6a63),
+    color: new Color(0xffffff),
     roughness: 0.9,
-    map: speckleTexture('#6f6a63', ['#7a756d', '#625d57', '#837d74'], 2) ?? undefined,
+    map: speckleTexture('#8a857c', ['#948f86', '#7c776e', '#9c968c'], 2) ?? undefined,
   });
   const granite = new MeshStandardMaterial({
-    color: new Color(0x7d786f),
+    color: new Color(0xffffff),
     roughness: 0.85,
-    map: speckleTexture('#7d786f', ['#8a857c', '#6e6960', '#948e84'], 2) ?? undefined,
+    map: speckleTexture('#948e84', ['#9d978d', '#847f76', '#a49e93'], 2) ?? undefined,
   });
   const stones = new Group();
   stones.name = 'stones';
@@ -302,7 +302,7 @@ export function buildScene(tier: QualityTier): PondScene {
   const sakuraTrunk = new Mesh(new CylinderGeometry(0.13, 0.2, 1.5, 6), trunkMaterial);
   sakuraTrunk.position.set(-5.1, 0.6, -2.7);
   const sakuraCanopy = new Mesh(new DodecahedronGeometry(1.2, 0), new MeshStandardMaterial({
-    color: new Color(0xe3b0bc),
+    color: new Color(0xffffff),
     roughness: 0.9,
     map: speckleTexture('#e3b0bc', ['#e8bcc6', '#d9a2b0', '#efc9d2'], 2) ?? undefined,
   }));
