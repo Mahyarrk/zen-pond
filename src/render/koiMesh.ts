@@ -36,6 +36,8 @@ export interface KoiMesh {
   mesh: TMesh;
   /** Tail-bend phase; drive from core koi heading/velocity per frame. */
   setBend(phase: number, amplitude: number): void;
+  /** 0 = day skin, 1 = dimmed night skin (driven by the lighting clock). */
+  setNight(v: number): void;
   dispose(): void;
 }
 
@@ -87,6 +89,7 @@ uniform vec3 uBase;
 uniform vec3 uPatch;
 uniform vec3 uLightDir;
 uniform float uSeed;
+uniform float uNight;
 varying vec3 vNormal;
 varying vec3 vWorldPos;
 varying vec2 vUv;
@@ -114,7 +117,10 @@ void main() {
   float diffuse = max(dot(n, normalize(uLightDir)), 0.0);
   // Fins get almost no shading falloff so they stay luminous edge-on.
   float shade = mix(0.45 + 0.55 * diffuse, 0.85, finMask);
-  gl_FragColor = vec4(base * shade, 1.0);
+  // Night: dim the skin and cool it — the lantern owns the light after dusk.
+  vec3 col = base * shade;
+  col = mix(col, col * 0.5 + vec3(0.015, 0.02, 0.04), clamp(uNight, 0.0, 1.0) * 0.75);
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 
@@ -217,6 +223,7 @@ export function createKoiMesh(options: KoiMeshOptions): KoiMesh {
       uPhase: { value: 0 },
       uAmplitude: { value: 0.3 },
       uSeed: { value: seed },
+      uNight: { value: 0 },
       uBase: { value: new Color(0xf5f0e6) },
       uPatch: { value: patch },
       uLightDir: { value: new Vector3(0.3, 1, 0.2) },
@@ -230,6 +237,9 @@ export function createKoiMesh(options: KoiMeshOptions): KoiMesh {
     setBend(phase, amplitude) {
       material.uniforms.uPhase.value = phase;
       material.uniforms.uAmplitude.value = amplitude;
+    },
+    setNight(v: number) {
+      material.uniforms.uNight.value = v;
     },
     dispose() {
       geometry.dispose();

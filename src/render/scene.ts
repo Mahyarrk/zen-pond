@@ -14,6 +14,7 @@ import {
   FogExp2,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   RingGeometry,
@@ -63,6 +64,7 @@ export function buildScene(tier: QualityTier): PondScene {
   );
   garden.rotation.x = -Math.PI / 2;
   garden.position.y = -0.18;
+  garden.receiveShadow = true;
   garden.name = 'garden';
   scene.add(garden);
 
@@ -106,6 +108,8 @@ export function buildScene(tier: QualityTier): PondScene {
     stone.position.set(Math.cos(a) * COPING, 0.06, Math.sin(a) * COPING);
     stone.scale.set(1.25, 0.45, 0.95);
     stone.rotation.set(0.06 * ((i % 3) - 1), a + 0.35, 0.04 * ((i % 2) - 0.5));
+    stone.castShadow = true;
+    stone.receiveShadow = true;
     stones.add(stone);
   }
 
@@ -122,7 +126,43 @@ export function buildScene(tier: QualityTier): PondScene {
     stone.position.set(x, y - 0.1, z);
     stone.scale.setScalar(scale);
     stone.rotation.y = x + z;
+    stone.castShadow = true;
+    stone.receiveShadow = true;
     stones.add(stone);
+  }
+
+  // Trees ringing the garden: trunk + two stacked canopy blobs.
+  const trunkMaterial = new MeshStandardMaterial({ color: new Color(0x4a3826), roughness: 1 });
+  const leafMaterial = new MeshStandardMaterial({ color: new Color(0x2c5231), roughness: 1 });
+  const treeSpots: Array<[number, number, number, number]> = [
+    [-11, 0, -7, 1.2], [11.5, 0, -5, 1.0], [-9.5, 0, 8.5, 1.35],
+    [10.5, 0, 7.0, 1.1], [2.5, 0, -13.5, 1.25], [-4.5, 0, 12.5, 0.95],
+  ];
+  for (const [x, y, z, scale] of treeSpots) {
+    const tree = new Group();
+    const trunk = new Mesh(new CylinderGeometry(0.13, 0.2, 1.6, 6), trunkMaterial);
+    trunk.position.y = 0.8;
+    const canopyLow = new Mesh(new DodecahedronGeometry(1.05, 0), leafMaterial);
+    canopyLow.position.y = 2.0;
+    const canopyTop = new Mesh(new DodecahedronGeometry(0.7, 0), leafMaterial);
+    canopyTop.position.set(0.15, 2.75, -0.1);
+    trunk.castShadow = true;
+    canopyLow.castShadow = true;
+    canopyTop.castShadow = true;
+    tree.add(trunk, canopyLow, canopyTop);
+    tree.position.set(x, y, z);
+    tree.scale.setScalar(scale);
+    tree.rotation.y = x * 1.7 + z;
+    stones.add(tree);
+  }
+
+  // Stepping stones: a path from the south coping into the lawn.
+  for (let i = 0; i < 5; i++) {
+    const step = new Mesh(new CylinderGeometry(0.42, 0.45, 0.09, 10), granite);
+    step.position.set(0.25 * Math.sin(i * 0.9), -0.02, waterRadius + 1.6 + i * 1.05);
+    step.receiveShadow = true;
+    step.castShadow = true;
+    stones.add(step);
   }
   scene.add(stones);
 
@@ -137,7 +177,16 @@ export function buildScene(tier: QualityTier): PondScene {
   housing.position.y = 2.0;
   const cap = new Mesh(new CylinderGeometry(0.75, 0.1, 0.4, 8), stoneMaterial);
   cap.position.y = 2.5;
-  lantern.add(base, post, housing, cap);
+  // Glowing light chamber: a warm band wrapping the housing, lit at night.
+  const pane = new Mesh(
+    new BoxGeometry(0.96, 0.34, 0.96),
+    new MeshBasicMaterial({ color: 0xffc978 }),
+  );
+  pane.position.y = 2.0;
+  pane.name = 'light-pane';
+  pane.visible = false;
+  lantern.add(base, post, housing, pane, cap);
+  lantern.traverse((o) => { o.castShadow = true; });
   lantern.position.set(5.4, 0, -6.4);
   scene.add(lantern);
 
@@ -152,6 +201,7 @@ export function buildScene(tier: QualityTier): PondScene {
     pad.rotation.x = -Math.PI / 2;
     pad.rotation.z = x * 2.1 + z;
     pad.position.set(x, 0.015, z);
+    pad.castShadow = true;
     pad.name = 'lily-pad';
     scene.add(pad);
   }
