@@ -8,9 +8,11 @@ Regenerated on every dependency change; CI fails on drift (C-113).
 | --- | --- | --- |
 | @types/node | 22.20.5 | MIT |
 | @types/three | 0.170.0 | MIT |
+| esbuild | 0.28.2 | MIT |
 | eslint | 9.39.5 | MIT |
+| puppeteer-core | 25.18.1 | Apache-2.0 |
 | three | 0.170.0 | MIT |
 | typescript | 5.9.3 | Apache-2.0 |
 | typescript-eslint | 8.73.0 | MIT |
 | vite | 6.4.6 | MIT |
-| vitest | 3.2.7 | MIT |
+| vitest | 5.1.2 | MIT |

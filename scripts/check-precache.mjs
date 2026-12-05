@@ -16,11 +16,21 @@ function listFiles(dir, root = dir) {
 }
 
 const dist = join(process.cwd(), 'dist');
-const files = listFiles(dist).filter((f) => f !== 'sw.js');
+const files = listFiles(dist).filter((f) => f !== 'sw.js').sort();
 const sw = readFileSync(join(dist, 'sw.js'), 'utf8');
-const missing = files.filter((f) => !sw.includes('/zen-pond/' + f));
-if (missing.length > 0) {
-  console.error('assets emitted but not precached (C-091):', missing.join(', '));
+// Exact set equality (INV-006), not substring matching: parse the embedded
+// precache array and compare both directions against the emitted asset list.
+const match = sw.match(/const PRECACHE_URLS = (\[[^\]]*\])/);
+if (!match) {
+  console.error('sw.js has no literal PRECACHE_URLS array (C-091)');
+  process.exit(1);
+}
+const precached = [...new Set(JSON.parse(match[1]).map((u) => (u === '/zen-pond/' ? 'index.html' : u.replace(/^\/zen-pond\//, ''))))].sort();
+const missing = files.filter((f) => !precached.includes(f));
+const stale = precached.filter((f) => !files.includes(f));
+if (missing.length > 0 || stale.length > 0) {
+  if (missing.length > 0) console.error('assets emitted but not precached (C-091):', missing.join(', '));
+  if (stale.length > 0) console.error('precached but not emitted (C-091):', stale.join(', '));
   process.exit(1);
 }
 console.log(`precache integrity ok (${files.length} assets precached)`);
