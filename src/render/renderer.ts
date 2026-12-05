@@ -10,7 +10,7 @@ export function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
   renderer.setPixelRatio(clampPixelRatio(window.devicePixelRatio || 1));
   // Filmic curve + sRGB: the scene reads lit instead of murky.
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 1.45;
   renderer.outputColorSpace = SRGBColorSpace;
   return renderer;
 }
