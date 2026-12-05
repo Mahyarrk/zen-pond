@@ -5,8 +5,8 @@
 // asset, so a new build always produces a new cache and the old one is
 // deleted on activation. Never edited downstream without re-running the
 // blind precache suite.
-const CACHE_NAME = "zen-pond-a425230ef6be914c";
-const PRECACHE_URLS = ["/zen-pond/","/zen-pond/assets/index-BibZWPc_.js","/zen-pond/icons/apple-touch-icon.png","/zen-pond/icons/icon-192.png","/zen-pond/icons/icon-512.png","/zen-pond/index.html","/zen-pond/inv008-probe.asset","/zen-pond/manifest.webmanifest"];
+const CACHE_NAME = "zen-pond-611fe5c979f91b29";
+const PRECACHE_URLS = ["/zen-pond/","/zen-pond/assets/index-CFcp8NM7.js","/zen-pond/icons/apple-touch-icon.png","/zen-pond/icons/icon-192.png","/zen-pond/icons/icon-512.png","/zen-pond/index.html","/zen-pond/inv008-probe.asset","/zen-pond/manifest.webmanifest"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
