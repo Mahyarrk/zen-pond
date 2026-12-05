@@ -25,11 +25,25 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Precache-only worker: same-origin GET requests are served from the cache
-// and fall back to the network; everything else (cross-origin, non-GET) is
-// never intercepted, so nothing cross-origin is ever cached (C-092).
+// Precache-backed worker: same-origin GET asset requests are served from the
+// cache and fall back to the network; cross-origin and non-GET are never
+// intercepted, so nothing foreign is ever cached (C-092). Page navigations
+// are network-first so a new deploy lands on the very next reload, with the
+// precache as the offline fallback (C-091).
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('/zen-pond/', copy));
+          return res;
+        })
+        .catch(() => caches.match('/zen-pond/')),
+    );
+    return;
+  }
   event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request)));
 });
