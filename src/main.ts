@@ -234,7 +234,7 @@ export function boot(doc: Document = document): () => void {
       }
     }
     while (koiMeshes.length < pod.koi.length) {
-      koiMeshes.push(createKoiMesh({ triangleBudget: koiTriangles }));
+      koiMeshes.push(createKoiMesh({ triangleBudget: koiTriangles, seed: koiMeshes.length }));
       scene.koiGroup.add(koiMeshes[koiMeshes.length - 1].mesh);
     }
   };
@@ -337,6 +337,7 @@ export function boot(doc: Document = document): () => void {
     tier: (): QualityTier => currentTier,
     impulseCount: (): number => impulseCount,
     pelletCount: (): number => world.pellets.length,
+    toggleWater: (): void => { scene.water.visible = !scene.water.visible; },
     stageKoi: (): void => {
       pod.koi.forEach((k, i) => {
         k.position = { x: -2.4 + (i % 4) * 1.6, y: -0.3, z: -1 - Math.floor(i / 4) * 1.6 };
@@ -384,8 +385,12 @@ export function boot(doc: Document = document): () => void {
       const speed = Math.hypot(koi.velocity.x, koi.velocity.z);
       // Render offset: core spawns koi at y=-0.3; +0.15 left ~95% of the body
       // under the opaque y=0 water plane (koi invisible — 2026-11-23 hotfix).
-      // Widest cross-section half-height ≈ 0.33, so +0.4 shows the dorsal dome.
-      entry.mesh.position.set(koi.position.x, koi.position.y + 0.4, koi.position.z);
+      // Widest cross-section half-height ≈ 0.23, so +0.28 shows the dorsal
+      // dome with the flanks still in the water.
+      // Ride height: body center just below the surface so the dorsal dome
+      // breaks it AND the fins (local y ≈ +0.01..0.02) stay above y=0 — at
+      // +0.28 the whole fin set sat 0.01 under the water plane and drowned.
+      entry.mesh.position.set(koi.position.x, koi.position.y + 0.34, koi.position.z);
       entry.mesh.rotation.y = Math.atan2(koi.velocity.x, koi.velocity.z);
       phases[i] = (phases[i] ?? 0) + dt * (2 + speed * 3);
       entry.setBend(phases[i], 0.2 + Math.min(0.3, speed * 0.2));
