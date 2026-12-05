@@ -9,16 +9,20 @@ import {
   BoxGeometry,
   CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
   FogExp2,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   RingGeometry,
   Scene,
+  SphereGeometry,
 } from 'three';
 import { resolveQuality } from './quality';
 import type { QualityTier } from '../core/settings/store';
@@ -106,7 +110,8 @@ export function buildScene(tier: QualityTier): PondScene {
     const a = (i / copingCount) * Math.PI * 2;
     const stone = new Mesh(new DodecahedronGeometry(0.42, 0), i % 2 ? stoneMaterial : granite);
     stone.position.set(Math.cos(a) * COPING, 0.06, Math.sin(a) * COPING);
-    stone.scale.set(1.25, 0.45, 0.95);
+    const jitter = 0.85 + ((i * 37) % 10) / 24; // deterministic organic variance
+    stone.scale.set(1.25 * jitter, 0.45, 0.95 * (1.7 - jitter));
     stone.rotation.set(0.06 * ((i % 3) - 1), a + 0.35, 0.04 * ((i % 2) - 0.5));
     stone.castShadow = true;
     stone.receiveShadow = true;
@@ -164,6 +169,125 @@ export function buildScene(tier: QualityTier): PondScene {
     step.castShadow = true;
     stones.add(step);
   }
+
+  // Raked-sand rings on the bank: fine grooves, the dry-zen garden read.
+  for (let i = 0; i < 6; i++) {
+    const groove = new Mesh(
+      new RingGeometry(waterRadius + 1.05 + i * 0.42, waterRadius + 1.17 + i * 0.42, 48),
+      new MeshStandardMaterial({ color: new Color(0x6f6144), roughness: 1 }),
+    );
+    groove.rotation.x = -Math.PI / 2;
+    groove.position.y = -0.032;
+    scene.add(groove);
+  }
+
+  // --- vegetation layer (instanced: one draw call per species) ---
+  const m4 = new Matrix4();
+  const scatter = (i: number, rMin: number, rMax: number) => {
+    const a = (i * 2.399963) % (Math.PI * 2); // golden-angle spread
+    const r = rMin + ((i * 53) % 100) / 100 * (rMax - rMin);
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r, a, r };
+  };
+
+  // Grass tufts: small cones, dense, two green tones.
+  const grass = new InstancedMesh(
+    new ConeGeometry(0.07, 0.34, 5),
+    new MeshStandardMaterial({ color: new Color(0x4d7038), roughness: 1 }),
+    110,
+  );
+  for (let i = 0; i < 110; i++) {
+    const { x, z } = scatter(i, waterRadius + 1.1, waterRadius + 6.5);
+    const s = 0.7 + ((i * 29) % 10) / 18;
+    m4.makeScale(s, s * (1 + ((i * 17) % 10) / 12), s);
+    m4.setPosition(x, -0.02, z);
+    grass.setMatrixAt(i, m4);
+  }
+  grass.castShadow = true;
+  scene.add(grass);
+
+  // Shrubs: low leafy blobs between the bank and the tree line.
+  const shrubs = new InstancedMesh(
+    new DodecahedronGeometry(0.55, 0),
+    new MeshStandardMaterial({ color: new Color(0x33582e), roughness: 1 }),
+    12,
+  );
+  for (let i = 0; i < 12; i++) {
+    const { x, z } = scatter(i + 40, waterRadius + 2.4, waterRadius + 5.5);
+    const s = 0.7 + ((i * 31) % 10) / 16;
+    m4.makeScale(s * 1.25, s, s * 1.1);
+    m4.setPosition(x, 0.1 + s * 0.2, z);
+    shrubs.setMatrixAt(i, m4);
+  }
+  shrubs.castShadow = true;
+  scene.add(shrubs);
+
+  // Bamboo groves: two clusters of slender culms with cone leaves.
+  const bamboo = new InstancedMesh(
+    new CylinderGeometry(0.06, 0.08, 2.6, 5),
+    new MeshStandardMaterial({ color: new Color(0x7ba03c), roughness: 0.8 }),
+    14,
+  );
+  const bambooLeaf = new InstancedMesh(
+    new ConeGeometry(0.05, 0.55, 4),
+    new MeshStandardMaterial({ color: new Color(0x7ba648), roughness: 0.8 }),
+    28,
+  );
+  let li = 0;
+  for (let i = 0; i < 14; i++) {
+    const grove = i < 8 ? { x: -3.6, z: -9.6 } : { x: 4.2, z: -11.2 };
+    const ox = ((i * 41) % 100) / 100 * 2.2 - 1.1;
+    const oz = ((i * 67) % 100) / 100 * 2.2 - 1.1;
+    const h = 2.2 + ((i * 23) % 10) / 14;
+    m4.makeScale(1, h / 2.6, 1);
+    m4.setPosition(grove.x + ox, h / 2 - 0.2, grove.z + oz);
+    bamboo.setMatrixAt(i, m4);
+    for (let k = 0; k < 2; k++) {
+      m4.identity();
+      m4.makeRotationZ(0.7 * (k === 0 ? 1 : -1) * ((i % 2) + 0.5));
+      m4.setPosition(grove.x + ox + (k === 0 ? 0.16 : -0.16), h * 1.15 + k * 0.28, grove.z + oz);
+      bambooLeaf.setMatrixAt(li++, m4);
+    }
+  }
+  bamboo.castShadow = true;
+  bambooLeaf.castShadow = true;
+  scene.add(bamboo, bambooLeaf);
+
+  // Sakura near the pond's west bank: the pink accent of the garden.
+  const sakuraTrunk = new Mesh(new CylinderGeometry(0.13, 0.2, 1.5, 6), trunkMaterial);
+  sakuraTrunk.position.set(-4.4, 0.6, -1.2);
+  const sakuraCanopy = new Mesh(new DodecahedronGeometry(1.2, 0), new MeshStandardMaterial({ color: new Color(0xe3b0bc), roughness: 0.9 }));
+  sakuraCanopy.position.set(-4.4, 1.9, -1.2);
+  const sakuraBloom = new Mesh(new DodecahedronGeometry(0.8, 0), new MeshStandardMaterial({ color: new Color(0xf0c4cd), roughness: 0.9 }));
+  sakuraBloom.position.set(-4.75, 2.45, -1.45);
+  sakuraTrunk.castShadow = true;
+  sakuraCanopy.castShadow = true;
+  sakuraBloom.castShadow = true;
+  stones.add(sakuraTrunk, sakuraCanopy, sakuraBloom);
+
+  // Lotus flowers on two of the pads.
+  const petalMaterial = new MeshStandardMaterial({ color: new Color(0xf2d7dc), roughness: 0.7 });
+  for (const [lx, lz] of [[-2.6, -1.8], [3.1, 1.1]] as const) {
+    const bud = new Mesh(new ConeGeometry(0.11, 0.22, 7), petalMaterial);
+    bud.position.set(lx, 0.05, lz);
+    const heart = new Mesh(new SphereGeometry(0.045, 8, 6), new MeshBasicMaterial({ color: 0xd8b24a }));
+    heart.position.set(lx, 0.16, lz);
+    scene.add(bud, heart);
+  }
+
+  // Fireflies: warm drifting motes, visible only after dusk (main drives it).
+  const fireflies = new Group();
+  const fireflyMaterial = new MeshBasicMaterial({ color: 0xffe08a });
+  for (let i = 0; i < 12; i++) {
+    const fly = new Mesh(new SphereGeometry(0.035, 6, 5), fireflyMaterial);
+    const a = (i * 2.399963) % (Math.PI * 2);
+    const r = 1.5 + ((i * 47) % 100) / 100 * 3;
+    fly.position.set(Math.cos(a) * r, 0.35 + ((i * 13) % 10) / 28, Math.sin(a) * r);
+    fireflies.add(fly);
+  }
+  fireflies.name = 'fireflies';
+  fireflies.visible = false;
+  scene.add(fireflies);
+
   scene.add(stones);
 
   // One stone lantern (C-003: exactly one), on the north-east bank.

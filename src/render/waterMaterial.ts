@@ -53,9 +53,9 @@ void main() {
   float dL = max(length(toLantern), 0.001);
   vec3 lDir = toLantern / dL;
   float atten = 1.0 / (1.0 + dL * dL * 0.03);
-  float lSpec = pow(max(dot(reflect(-lDir, n), viewDir), 0.0), 40.0) * atten;
+  float lSpec = pow(max(dot(reflect(-lDir, n), viewDir), 0.0), 24.0) * atten;
   float lGlow = max(dot(n, lDir), 0.0) * atten;
-  water += vec3(1.0, 0.78, 0.45) * uLanternIntensity * (lSpec * 0.7 + lGlow * 0.3);
+  water += vec3(1.0, 0.78, 0.45) * uLanternIntensity * (lSpec * 0.4 + lGlow * 0.3);
   gl_FragColor = vec4(water, 1.0);
   #include <fog_fragment>
 }

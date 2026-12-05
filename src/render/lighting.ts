@@ -53,10 +53,10 @@ export function buildLightingRig(
     // Continuous sun elevation (1 = noon, 0 = horizon, <0 = night): no binary
     // day/night flip — dusk dims smoothly and the lantern fades in.
     const dayF = daylightFactor(state.hourOfDay);
-    directional.intensity = 0.35 + dayF * 1.55;
+    directional.intensity = 0.5 + dayF * 1.4;
     directional.color.set(dayF > 0.4 ? 0xfff2dd : 0xbfd0ff);
-    ambient.intensity = 0.3 + dayF * 0.25;
-    hemisphere.intensity = 0.3 + dayF * 0.45;
+    ambient.intensity = 0.4 + dayF * 0.15;
+    hemisphere.intensity = 0.45 + dayF * 0.3;
     lantern.intensity = (1 - dayF) * 2.2; // C-052: lantern owns the night
   };
 

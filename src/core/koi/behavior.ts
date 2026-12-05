@@ -30,8 +30,11 @@ export const POND_BOUNDS: { min: Vec3; max: Vec3 } = {
 /**
  * The pond is circular: koi are clamped inside this radius around the centre
  * (still inside POND_BOUNDS, so both the box and circle invariants hold).
+ * The swim radius leaves the fish's nose (≈1.5 units ahead of centre) inside
+ * the waterline — otherwise koi clip over the coping.
  */
 export const POND_RADIUS = 5;
+export const POND_SWIM_RADIUS = POND_RADIUS - 1.3;
 export const POND_CENTER = { x: 0, z: 0 };
 
 export interface Obstacle {
@@ -87,11 +90,11 @@ export function clampToPond(p: Vec3): Vec3 {
     y: axis(p.y, POND_BOUNDS.min.y, POND_BOUNDS.max.y),
     z: axis(p.z, POND_BOUNDS.min.z, POND_BOUNDS.max.z),
   };
-  // Circular waterline: pull the point back inside POND_RADIUS.
+  // Circular waterline: pull the point back inside the swim radius.
   const r = Math.hypot(clamped.x - POND_CENTER.x, clamped.z - POND_CENTER.z);
-  if (Number.isFinite(r) && r > POND_RADIUS) {
-    clamped.x = POND_CENTER.x + ((clamped.x - POND_CENTER.x) / r) * POND_RADIUS;
-    clamped.z = POND_CENTER.z + ((clamped.z - POND_CENTER.z) / r) * POND_RADIUS;
+  if (Number.isFinite(r) && r > POND_SWIM_RADIUS) {
+    clamped.x = POND_CENTER.x + ((clamped.x - POND_CENTER.x) / r) * POND_SWIM_RADIUS;
+    clamped.z = POND_CENTER.z + ((clamped.z - POND_CENTER.z) / r) * POND_SWIM_RADIUS;
   }
   return clamped;
 }
@@ -262,12 +265,12 @@ export function updatePod(pod: Pod, dt: number, pellets: readonly PelletRef[] = 
     // Rim steering: bend away from the waterline before reaching it, so fish
     // curve along the coping instead of nose-pressing the boundary (C-045).
     const r = Math.hypot(koi.position.x, koi.position.z);
-    const rimDist = POND_RADIUS - r;
-    if (rimDist < 1.4 && r > 1e-6) {
+    const rimDist = POND_SWIM_RADIUS - r;
+    if (rimDist < 1.2 && r > 1e-6) {
       const nx = koi.position.x / r, nz = koi.position.z / r;
       const outward = koi.velocity.x * nx + koi.velocity.z * nz;
       if (outward > 0) {
-        const w = Math.min(1, (1.4 - rimDist) / 1.4) * 2.4;
+        const w = Math.min(1, (1.2 - rimDist) / 1.2) * 2.4;
         koi.velocity.x -= nx * outward * w;
         koi.velocity.z -= nz * outward * w;
       }
@@ -292,7 +295,7 @@ export function updatePod(pod: Pod, dt: number, pellets: readonly PelletRef[] = 
     // If the clamp pinned us on the waterline, strip the outward velocity so
     // fish slide along the rim instead of grinding against it (C-045).
     const pr = Math.hypot(koi.position.x, koi.position.z);
-    if (pr >= POND_RADIUS - 0.02 && pr > 1e-6) {
+    if (pr >= POND_SWIM_RADIUS - 0.02 && pr > 1e-6) {
       const nx = koi.position.x / pr, nz = koi.position.z / pr;
       const outward = koi.velocity.x * nx + koi.velocity.z * nz;
       if (outward > 0) {

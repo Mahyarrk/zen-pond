@@ -343,6 +343,8 @@ export function boot(doc: Document = document): () => void {
   for (const m of koiMeshes) m.setNight(night);
   const pane = scene.lantern.getObjectByName('light-pane');
   if (pane) pane.visible = dayF < 0.5;
+  const fireflies = scene.scene.getObjectByName('fireflies');
+  if (fireflies) fireflies.visible = dayF < 0.35;
   let lastLightHour = lighting.getEffectiveHour();
 
   // Read-only verification hook for the WebKit smoke leg (local + CI).
@@ -400,6 +402,8 @@ export function boot(doc: Document = document): () => void {
   for (const m of koiMeshes) m.setNight(night);
   const pane = scene.lantern.getObjectByName('light-pane');
   if (pane) pane.visible = dayF < 0.5;
+  const fireflies = scene.scene.getObjectByName('fireflies');
+  if (fireflies) fireflies.visible = dayF < 0.35;
     }
 
     for (let i = 0; i < pod.koi.length; i++) {
@@ -417,6 +421,12 @@ export function boot(doc: Document = document): () => void {
       entry.mesh.rotation.y = Math.atan2(koi.velocity.x, koi.velocity.z);
       phases[i] = (phases[i] ?? 0) + dt * (2 + speed * 3);
       entry.setBend(phases[i], 0.2 + Math.min(0.3, speed * 0.2));
+    }
+
+    const fireflies = scene.scene.getObjectByName('fireflies');
+    if (fireflies?.visible) {
+      fireflies.rotation.y = nowMs * 0.00012;
+      fireflies.position.y = 0.06 * Math.sin(nowMs * 0.0011);
     }
 
     renderer.render(scene.scene, scene.camera);
