@@ -10,7 +10,7 @@ import { loadSettings, saveSettings } from './platform/storage';
 import { createSettingsPanel } from './platform/settingsPanel';
 import { showNoWebGlFallback } from './platform/fallback/noWebGL';
 import { createAudioGraph, type AudioGraph } from './platform/audio/graph';
-import { buildLightingRig, type LightingRig } from './render/lighting';
+import { buildLightingRig, daylightFactor, type LightingRig } from './render/lighting';
 import { createKoiMesh, type KoiMesh } from './render/koiMesh';
 import { createRenderer, webglAvailable } from './render/renderer';
 import { buildScene, computeLetterbox } from './render/scene';
@@ -216,12 +216,17 @@ export function boot(doc: Document = document): () => void {
     heightTexture: sim.currentTexture,
     simResolution: params.simResolution,
     byteMode: sim.precision === 'byte', // C-032 chain end state, from the pass
+    lanternPos: {
+      x: scene.lantern.position.x,
+      y: scene.lantern.position.y + 2.2, // the light chamber, not the base
+      z: scene.lantern.position.z,
+    },
   });
   scene.water.material = waterMat;
 
   renderer.shadowMap.enabled = params.shadowMapSize > 0;
   const rig = buildLightingRig(scene.lantern.position, params.shadowMapSize);
-  scene.scene.add(rig.directional, rig.ambient, rig.lantern);
+  scene.scene.add(rig.directional, rig.ambient, rig.hemisphere, rig.lantern);
   for (const stone of scene.stones.children) stone.castShadow = true;
 
   const pod = createPod(settings.koiCount); // C-041 clamp is core's job
@@ -238,6 +243,7 @@ export function boot(doc: Document = document): () => void {
     }
     while (koiMeshes.length < pod.koi.length) {
       koiMeshes.push(createKoiMesh({ triangleBudget: koiTriangles, seed: koiMeshes.length }));
+      koiMeshes[koiMeshes.length - 1].mesh.castShadow = true;
       scene.koiGroup.add(koiMeshes[koiMeshes.length - 1].mesh);
     }
   };
@@ -330,6 +336,13 @@ export function boot(doc: Document = document): () => void {
   const backdrop = scene.scene.background as { setRGB(r: number, g: number, b: number): void } | undefined;
   if (bootFog && 'density' in bootFog)
     applyLighting(lighting.getState(), rig, bootFog, waterMat.uniforms.uSkyColor.value, backdrop);
+  const state = lighting.getState();
+  const dayF = daylightFactor(state.hourOfDay);
+  waterMat.uniforms.uLanternIntensity.value = (1 - dayF) * 2.2;
+  const night = Math.max(0, Math.min(1, 1 - dayF * 1.6));
+  for (const m of koiMeshes) m.setNight(night);
+  const pane = scene.lantern.getObjectByName('light-pane');
+  if (pane) pane.visible = dayF < 0.5;
   let lastLightHour = lighting.getEffectiveHour();
 
   // Read-only verification hook for the WebKit smoke leg (local + CI).
@@ -380,6 +393,13 @@ export function boot(doc: Document = document): () => void {
       // Throttled: getState derives fresh objects; ~3-minute game-time cadence.
       lastLightHour = hour;
       applyLighting(lighting.getState(), rig, fog, waterMat.uniforms.uSkyColor.value, backdrop);
+      const state = lighting.getState();
+  const dayF = daylightFactor(state.hourOfDay);
+  waterMat.uniforms.uLanternIntensity.value = (1 - dayF) * 2.2;
+  const night = Math.max(0, Math.min(1, 1 - dayF * 1.6));
+  for (const m of koiMeshes) m.setNight(night);
+  const pane = scene.lantern.getObjectByName('light-pane');
+  if (pane) pane.visible = dayF < 0.5;
     }
 
     for (let i = 0; i < pod.koi.length; i++) {

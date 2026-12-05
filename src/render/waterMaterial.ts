@@ -4,7 +4,7 @@
 // shading with fresnel-weighted sky reflectance. Reflection probes per tier
 // are wired by the integration ticket; the shader takes a base reflectance
 // weight (reduced on lower tiers, C-102 realism ordering).
-import { Color, ShaderMaterial, UniformsLib } from 'three';
+import { Color, ShaderMaterial, UniformsLib, Vector3 } from 'three';
 import type { Texture } from 'three';
 
 const VERT = /* glsl */ `
@@ -29,6 +29,8 @@ uniform float uByteMode;
 uniform vec3 uDeepColor;
 uniform vec3 uSkyColor;
 uniform float uReflect;
+uniform vec3 uLanternPos;
+uniform float uLanternIntensity;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 #include <fog_pars_fragment>
@@ -46,6 +48,14 @@ void main() {
   vec3 water = mix(uDeepColor, uSkyColor, uReflect * (0.25 + 0.75 * fresnel));
   float sparkle = smoothstep(0.15, 0.6, abs(decodeH(texture2D(uHeights, vUv))));
   water += uSkyColor * sparkle * 0.15;
+  // Lantern pool: warm glint + gentle glow falloff around the tōrō.
+  vec3 toLantern = uLanternPos - vWorldPos;
+  float dL = max(length(toLantern), 0.001);
+  vec3 lDir = toLantern / dL;
+  float atten = 1.0 / (1.0 + dL * dL * 0.03);
+  float lSpec = pow(max(dot(reflect(-lDir, n), viewDir), 0.0), 40.0) * atten;
+  float lGlow = max(dot(n, lDir), 0.0) * atten;
+  water += vec3(1.0, 0.78, 0.45) * uLanternIntensity * (lSpec * 0.7 + lGlow * 0.3);
   gl_FragColor = vec4(water, 1.0);
   #include <fog_fragment>
 }
@@ -59,6 +69,8 @@ export interface WaterMaterialOptions {
   byteMode?: boolean;
   /** Sky reflectance weight per tier (C-102): full on high, reduced on low. */
   reflect?: number;
+  /** World position of the tōrō lantern for the night water pool. */
+  lanternPos?: { x: number; y: number; z: number };
   fogColor?: number;
   fogDensity?: number;
 }
@@ -73,9 +85,13 @@ export function createWaterMaterial(options: WaterMaterialOptions): ShaderMateri
       uHeights: { value: options.heightTexture },
       uTexel: { value: 1 / options.simResolution },
       uByteMode: { value: options.byteMode ? 1 : 0 },
-      uDeepColor: { value: new Color(0x1a3a32) },
+      uDeepColor: { value: new Color(0x2a5c50) },
       uSkyColor: { value: new Color(0xa8c4c0) },
       uReflect: { value: options.reflect ?? 1 },
+      uLanternPos: {
+        value: new Vector3(options.lanternPos?.x ?? 0, options.lanternPos?.y ?? 2.2, options.lanternPos?.z ?? 0),
+      },
+      uLanternIntensity: { value: 0 },
       ...(options.fogDensity !== undefined
         ? { fogColor: { value: new Color(options.fogColor ?? 0xa8c4c0) }, fogDensity: { value: options.fogDensity } }
         : {}),

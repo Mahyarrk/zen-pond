@@ -68,7 +68,7 @@ export interface PelletRef {
 const AVOID_INFLUENCE = 2; // avoidance acts within radius * AVOID_INFLUENCE of a collider
 const FLOCK_RADIUS = 2.0; // bounded neighbor radius for flocking (C-043)
 const FEED_RADIUS = 2.0; // a pellet within this radius triggers feeding (C-042)
-const SEP_WEIGHT = 1.5;
+const SEP_WEIGHT = 2.5;
 const ALIGN_WEIGHT = 0.6;
 const COH_WEIGHT = 0.5;
 const MAX_SPEED = 1.5; // cruise speed cap; external impulses may exceed it for one step
@@ -244,12 +244,32 @@ export function updatePod(pod: Pod, dt: number, pellets: readonly PelletRef[] = 
         wanderPhase.set(koi, phase);
         if (phase < WANDER_CYCLE * 0.6) {
           behavior = 'wander';
+          // Wander toward a roaming point inside the pond, biased inward so
+          // fish cruise the open water instead of beaching on the rim.
           const angle = koi.id * 2.399963 + phase * 0.3;
-          steer.x += Math.cos(angle) * MAX_SPEED * 0.5;
-          steer.z += Math.sin(angle) * MAX_SPEED * 0.5;
+          const roam = POND_RADIUS * (0.25 + 0.55 * Math.abs(Math.sin(phase * 0.11 + koi.id)));
+          steer.x += Math.cos(angle) * roam - koi.position.x * 0.12;
+          steer.z += Math.sin(angle) * roam - koi.position.z * 0.12;
         } else {
           behavior = 'idle';
+          // Idle fish drift gently back toward the middle, never the rim.
+          steer.x -= koi.position.x * 0.08;
+          steer.z -= koi.position.z * 0.08;
         }
+      }
+    }
+
+    // Rim steering: bend away from the waterline before reaching it, so fish
+    // curve along the coping instead of nose-pressing the boundary (C-045).
+    const r = Math.hypot(koi.position.x, koi.position.z);
+    const rimDist = POND_RADIUS - r;
+    if (rimDist < 1.4 && r > 1e-6) {
+      const nx = koi.position.x / r, nz = koi.position.z / r;
+      const outward = koi.velocity.x * nx + koi.velocity.z * nz;
+      if (outward > 0) {
+        const w = Math.min(1, (1.4 - rimDist) / 1.4) * 2.4;
+        koi.velocity.x -= nx * outward * w;
+        koi.velocity.z -= nz * outward * w;
       }
     }
 
@@ -269,6 +289,17 @@ export function updatePod(pod: Pod, dt: number, pellets: readonly PelletRef[] = 
       y: koi.position.y + koi.velocity.y * dt,
       z: koi.position.z + koi.velocity.z * dt,
     });
+    // If the clamp pinned us on the waterline, strip the outward velocity so
+    // fish slide along the rim instead of grinding against it (C-045).
+    const pr = Math.hypot(koi.position.x, koi.position.z);
+    if (pr >= POND_RADIUS - 0.02 && pr > 1e-6) {
+      const nx = koi.position.x / pr, nz = koi.position.z / pr;
+      const outward = koi.velocity.x * nx + koi.velocity.z * nz;
+      if (outward > 0) {
+        koi.velocity.x -= nx * outward * 1.3;
+        koi.velocity.z -= nz * outward * 1.3;
+      }
+    }
     koi.behavior = behavior;
   }
 }
