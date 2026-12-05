@@ -174,11 +174,14 @@ export function applyLighting(
   fog: { color: { setRGB(r: number, g: number, b: number): void }; density: number },
   /** Water sky reflectance tracks the same time-of-day color (uSkyColor == day fog color by design). */
   sky?: { setRGB(r: number, g: number, b: number): void },
+  /** Scene background tracks the fog color too, so the void blends at the horizon. */
+  backdrop?: { setRGB(r: number, g: number, b: number): void },
 ): void {
   rig.apply(state);
   fog.color.setRGB(state.fog.color.r, state.fog.color.g, state.fog.color.b);
   fog.density = state.fog.density;
   if (sky) sky.setRGB(state.fog.color.r, state.fog.color.g, state.fog.color.b);
+  if (backdrop) backdrop.setRGB(state.fog.color.r, state.fog.color.g, state.fog.color.b);
 }
 
 /**
@@ -320,8 +323,10 @@ export function boot(doc: Document = document): () => void {
   layout();
 
   const bootFog = scene.scene.fog;
+  // buildScene always installs a Color background; the cast narrows three's union.
+  const backdrop = scene.scene.background as { setRGB(r: number, g: number, b: number): void } | undefined;
   if (bootFog && 'density' in bootFog)
-    applyLighting(lighting.getState(), rig, bootFog, waterMat.uniforms.uSkyColor.value);
+    applyLighting(lighting.getState(), rig, bootFog, waterMat.uniforms.uSkyColor.value, backdrop);
   let lastLightHour = lighting.getEffectiveHour();
 
   // Read-only verification hook for the WebKit smoke leg (local + CI).
@@ -370,7 +375,7 @@ export function boot(doc: Document = document): () => void {
     if (fog && 'density' in fog && !(Math.abs(hour - lastLightHour) < 0.05)) {
       // Throttled: getState derives fresh objects; ~3-minute game-time cadence.
       lastLightHour = hour;
-      applyLighting(lighting.getState(), rig, fog, waterMat.uniforms.uSkyColor.value);
+      applyLighting(lighting.getState(), rig, fog, waterMat.uniforms.uSkyColor.value, backdrop);
     }
 
     for (let i = 0; i < pod.koi.length; i++) {
