@@ -39,7 +39,9 @@ export const PORTRAIT_ASPECT = 9 / 16;
  * Procedural speckle texture: mottled blotches over a base colour, so grounds
  * and stone read as material instead of flat plastic. No asset files (C-013).
  */
-function speckleTexture(base: string, tones: string[], repeat = 1): CanvasTexture {
+function speckleTexture(base: string, tones: string[], repeat = 1): CanvasTexture | null {
+  // Node/test environments have no DOM: skip textures, geometry stays untextured.
+  if (typeof document === 'undefined') return null;
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -95,7 +97,7 @@ export function buildScene(tier: QualityTier): PondScene {
     new MeshStandardMaterial({
       color: new Color(0x3a4530),
       roughness: 1,
-      map: speckleTexture('#3a4530', ['#42522f', '#33402c', '#4c5c33'], 7),
+      map: speckleTexture('#3a4530', ['#42522f', '#33402c', '#4c5c33'], 7) ?? undefined,
     }),
   );
   garden.rotation.x = -Math.PI / 2;
@@ -117,7 +119,7 @@ export function buildScene(tier: QualityTier): PondScene {
     new MeshStandardMaterial({
       color: new Color(0x8a7a5c),
       roughness: 1,
-      map: speckleTexture('#8a7a5c', ['#96865f', '#7d6f52', '#a08f6a'], 4),
+      map: speckleTexture('#8a7a5c', ['#96865f', '#7d6f52', '#a08f6a'], 4) ?? undefined,
     }),
   );
   bank.rotation.x = -Math.PI / 2;
@@ -139,12 +141,12 @@ export function buildScene(tier: QualityTier): PondScene {
   const stoneMaterial = new MeshStandardMaterial({
     color: new Color(0x6f6a63),
     roughness: 0.9,
-    map: speckleTexture('#6f6a63', ['#7a756d', '#625d57', '#837d74'], 2),
+    map: speckleTexture('#6f6a63', ['#7a756d', '#625d57', '#837d74'], 2) ?? undefined,
   });
   const granite = new MeshStandardMaterial({
     color: new Color(0x7d786f),
     roughness: 0.85,
-    map: speckleTexture('#7d786f', ['#8a857c', '#6e6960', '#948e84'], 2),
+    map: speckleTexture('#7d786f', ['#8a857c', '#6e6960', '#948e84'], 2) ?? undefined,
   });
   const stones = new Group();
   stones.name = 'stones';
@@ -302,7 +304,7 @@ export function buildScene(tier: QualityTier): PondScene {
   const sakuraCanopy = new Mesh(new DodecahedronGeometry(1.2, 0), new MeshStandardMaterial({
     color: new Color(0xe3b0bc),
     roughness: 0.9,
-    map: speckleTexture('#e3b0bc', ['#e8bcc6', '#d9a2b0', '#efc9d2'], 2),
+    map: speckleTexture('#e3b0bc', ['#e8bcc6', '#d9a2b0', '#efc9d2'], 2) ?? undefined,
   }));
   sakuraCanopy.position.set(-5.1, 1.9, -2.7);
   const sakuraBloom = new Mesh(new DodecahedronGeometry(0.8, 0), new MeshStandardMaterial({ color: new Color(0xf0c4cd), roughness: 0.9 }));
