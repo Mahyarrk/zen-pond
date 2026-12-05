@@ -37,8 +37,11 @@ const RIPPLE_AMPLITUDE = 1.0; // C-060 swipe ripple
 const SPLASH_AMPLITUDE = 0.8; // C-062/C-033 pellet splash
 const PICK_RADIUS = 0.9; // world units — "near a koi" (C-060)
 
-/** The pond water plane: PlaneGeometry(10, 16) rotated flat by buildScene. */
-const pondUv = (p: Vec3): { u: number; v: number } => ({ u: (p.x + 5) / 10, v: (8 - p.z) / 16 });
+/** The pond water disc: CircleGeometry(POND_RADIUS+0.5) rotated flat by buildScene. */
+// Water is a disc of radius POND_RADIUS+0.5 centred on the origin; the sim
+// texture maps its bounding square, CircleGeometry-style (v flips with z).
+const pondUv = (p: Vec3): { u: number; v: number } => ({ u: p.x / 11 + 0.5, v: 0.5 - p.z / 11 });
+const onWater = (p: Vec3): boolean => Math.hypot(p.x, p.z) <= 5.45;
 
 /** Screen (client) point -> pond water-plane point, via the camera's basis columns. */
 export interface PondCameraView {
@@ -129,7 +132,7 @@ export function wireInteraction(world: PondWorld): InteractionCore {
     },
     ripple(x, y) {
       const p = world.pondPointAt(x, y);
-      if (!p) return;
+      if (!p || !onWater(p)) return;
       const { u, v } = pondUv(p);
       world.impulse(u, v, RIPPLE_AMPLITUDE);
     },
@@ -157,7 +160,7 @@ export function wireInteraction(world: PondWorld): InteractionCore {
     },
     dropPellet(x, y) {
       const p = world.pondPointAt(x, y);
-      if (!p) return;
+      if (!p || !onWater(p)) return;
       world.pellets = dropPellet(world.pellets, { x: p.x, y: -0.1, z: p.z }, world.nowMs()) as Pellet[];
       const { u, v } = pondUv(p);
       world.impulse(u, v, SPLASH_AMPLITUDE); // C-033 pellet splash, same frame
