@@ -37,11 +37,18 @@ export function createSettingsPanel(
 ): SettingsPanel {
   const panel = doc.createElement('section');
   panel.setAttribute('aria-label', 'Settings');
-  // The canvas is position:absolute and fills the viewport; the panel must sit above it.
+  // The canvas is position:absolute and fills the viewport; the panel floats
+  // above it on a dark glass chip — the scene is the hero, the UI whispers.
   panel.style.position = 'fixed';
   panel.style.zIndex = '1';
   panel.style.left = '0.75rem';
   panel.style.bottom = '0.75rem';
+  panel.style.padding = '0.45rem 0.7rem';
+  panel.style.borderRadius = '0.8rem';
+  panel.style.background = 'rgba(11, 14, 20, 0.55)';
+  panel.style.backdropFilter = 'blur(6px)';
+  panel.style.color = '#d8dee6';
+  panel.style.font = '600 0.72rem system-ui, sans-serif';
   // The scene is dark in every lighting state — controls need light text.
   panel.style.color = '#d8dee6';
 
